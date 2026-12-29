@@ -1,0 +1,310 @@
+// The Players page: profiles, relationships and Warcraft Logs parses.
+
+import { api, call, run } from "./api.js";
+import { $, askText, button, dialog, el, options, paragraph, status, table, title } from "./ui.js";
+
+let part = "profiles";
+
+export async function openPage() {
+  for (const b of document.querySelectorAll("#player-tabs button")) {
+    b.classList.toggle("on", b.dataset.tab === part);
+    b.setAttribute("aria-pressed", String(b.dataset.tab === part));
+  }
+  for (const p of document.querySelectorAll("#players > [data-part]")) p.hidden = p.dataset.part !== part;
+  await { profiles: loadProfiles, relationships: loadRelationships, parses: loadParses }[part]();
+}
+
+for (const b of document.querySelectorAll("#player-tabs button")) {
+  b.onclick = async () => {
+    if (!(await mayLeave())) return;
+    part = b.dataset.tab;
+    await openPage();
+  };
+}
+
+// ---------------------------------------------------------------- profiles
+let people = [];
+let open = null; // the profile being edited
+let confirmed = {};
+let before = "";
+
+const fields = () => JSON.stringify([$("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked]);
+
+/** Ask before edits to a profile are lost. */
+export async function mayLeave() {
+  if (!open || $("profile-form").hidden || fields() === before) return true;
+  const go = await dialog("Discard your changes?", paragraph(`The changes to ${open.name} are not saved.`), { choices: [{ label: "Discard changes", value: true }] });
+  if (go) open = null;
+  return Boolean(go);
+}
+
+async function loadProfiles() {
+  people = await call("profiles");
+  drawPeople();
+  if (open && people.some((p) => p.id === open.id)) await openProfile(open.id);
+  else {
+    open = null;
+    $("profile-form").hidden = true;
+  }
+}
+
+function drawPeople() {
+  const words = $("profile-search").value.toLowerCase();
+  const text = (p) => `${p.name} ${p.search} ${p.low ? "low priority" : ""} ${p.lead ? "raid lead" : ""}`.toLowerCase();
+  const found = people.filter((p) => text(p).includes(words));
+  $("profile-list").replaceChildren(
+    ...found.map((p) =>
+      el(
+        "button",
+        { type: "button", class: p.id === open?.id ? "on" : "", onclick: async () => (await mayLeave()) && openProfile(p.id) },
+        el("span", {}, p.name),
+        el("small", {}, [p.lead && "Raid lead", p.low && "Low priority"].filter(Boolean).join(" · ")),
+      ),
+    ),
+    ...(people.length ? [] : [el("p", { class: "muted" }, "Profiles appear after you build a schedule.")]),
+  );
+}
+
+export async function openProfile(id) {
+  open = await call("profile", id);
+  confirmed = structuredClone(open.confirmed);
+  $("profile-form").hidden = false;
+  $("p-name").textContent = open.name;
+  $("p-id").textContent = `Discord ID ${open.id}`;
+  $("p-label").value = open.label;
+  $("p-notes").value = open.notes;
+  $("p-low").checked = open.low_priority;
+  $("p-lead").checked = open.raid_lead;
+  $("p-lead-why").textContent = open.lead_reason
+    ? `Ticked automatically: ${open.lead_reason}. Untick and save if that is wrong; it stays off.`
+    : "The schedule tries hard to put a raid lead in every raid.";
+  $("p-observed").textContent = [`Names: ${open.aliases.join(", ")}`, ...open.observed].join("\n");
+  $("p-parses").textContent = open.parses.join("\n") || "No linked parses.";
+  $("off-class").replaceChildren(...options(open.classes.map((c) => [c, title(c)])));
+  offOptions();
+  drawOffspecs();
+  before = fields();
+  drawPeople();
+}
+
+function offOptions() {
+  const specs = api.overview.specs[$("off-role").value]?.[$("off-class").value] || [];
+  $("off-spec").replaceChildren(...options(specs.map((s) => [s, title(s)])));
+  $("off-add").disabled = !specs.length;
+}
+
+function drawOffspecs() {
+  const rows = Object.entries(confirmed).flatMap(([cls, roles]) =>
+    Object.entries(roles).map(([role, spec]) =>
+      el(
+        "li",
+        {},
+        `${title(cls)} / ${title(spec)} (${role})`,
+        button("Remove", () => {
+          delete confirmed[cls][role];
+          if (!Object.keys(confirmed[cls]).length) delete confirmed[cls];
+          drawOffspecs();
+        }, { class: "small" }),
+      ),
+    ),
+  );
+  $("offspecs").replaceChildren(...(rows.length ? rows : [el("li", { class: "muted" }, "None.")]));
+}
+
+$("profile-search").oninput = drawPeople;
+$("off-class").onchange = $("off-role").onchange = offOptions;
+$("off-add").onclick = () => {
+  (confirmed[$("off-class").value] ||= {})[$("off-role").value] = $("off-spec").value;
+  drawOffspecs();
+};
+$("profile-save").onclick = async () => {
+  const saved = await run("save_profile", open.id, $("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked);
+  if (saved) await loadProfiles();
+};
+
+// ---------------------------------------------------------------- relationships
+async function loadRelationships() {
+  const { players, pairs } = await call("relationships");
+  for (const id of ["rel-a", "rel-b"]) {
+    const old = $(id).value;
+    $(id).replaceChildren(...options([["", "Choose a player"], ...players], old));
+  }
+  const kind = { friend: "Prefer together", avoid: "Prefer apart" };
+  $("rel-list").replaceChildren(
+    pairs.length
+      ? table(
+          ["Player 1", "Player 2", "Preference", ""],
+          pairs.map((p) => [...p.names, kind[p.kind], button("Remove", async () => (await run("remove_relationship", p.a, p.b)) && loadRelationships(), { class: "small" })]),
+        )
+      : el("p", { class: "muted" }, players.length > 1 ? "No preferences yet." : "Players appear after you build a schedule."),
+  );
+}
+
+$("rel-add").onclick = async () => {
+  if (!$("rel-a").value || !$("rel-b").value) return status("Choose two players.", true);
+  if (await run("set_relationship", $("rel-a").value, $("rel-b").value, $("rel-kind").value)) await loadRelationships();
+};
+
+// ---------------------------------------------------------------- parses
+let logs = null;
+const ticked = new Set(); // record keys
+const expanded = new Set(); // player IDs
+let sort = { by: "name", down: false };
+
+async function loadParses() {
+  logs = await call("parses");
+  const known = new Set(logs.players.flatMap((p) => p.records.map((r) => r.key)));
+  for (const key of ticked) if (!known.has(key)) ticked.delete(key);
+  if (document.activeElement !== $("wcl-id")) $("wcl-id").value = logs.client_id;
+  $("wcl-secret").placeholder = logs.has_secret ? "Saved. Leave empty to keep it" : "";
+  $("wcl-key").open = !logs.has_secret;
+  $("wcl-warning").textContent = logs.warning;
+  $("review-pending").textContent = `Characters without a player (${logs.pending})`;
+  $("review-pending").disabled = !logs.pending;
+  $("load-parse-signups").hidden = logs.has_signups;
+  drawParses();
+}
+
+/** One player's result for one raid: the values, or why there are none. */
+function raidCell(p, zone) {
+  const here = p.records.filter((r) => r.raid === zone);
+  const scored = here.filter((r) => r.median !== "–");
+  if (scored.length === 1) return `${scored[0].median} / ${scored[0].best}`;
+  if (scored.length > 1) return "Several: see details";
+  return here.some((r) => r.character) ? "Linked" : here.length ? "–" : "";
+}
+
+function parseValue(p, by) {
+  if (by === "name") return p.name.toLowerCase();
+  const n = parseFloat(raidCell(p, by));
+  return Number.isNaN(n) ? null : n;
+}
+
+function drawParses() {
+  const words = $("parse-search").value.toLowerCase();
+  const list = logs.players.filter(
+    (p) => (!$("parse-week").checked || p.this_week) && [p.name, ...p.records.map((r) => `${r.name} ${r.character}`)].join(" ").toLowerCase().includes(words),
+  );
+  list.sort((a, b) => {
+    const [x, y] = [parseValue(a, sort.by), parseValue(b, sort.by)];
+    if (x === null || y === null) return (x === null) - (y === null); // people without a score stay last
+    return (x < y ? -1 : x > y ? 1 : 0) * (sort.down ? -1 : 1);
+  });
+  const tick = (keys, label) => {
+    const box = el("input", { type: "checkbox", "aria-label": label, checked: keys.every((k) => ticked.has(k)) });
+    box.indeterminate = !box.checked && keys.some((k) => ticked.has(k));
+    box.onchange = () => {
+      for (const k of keys) box.checked ? ticked.add(k) : ticked.delete(k);
+      drawParses();
+    };
+    return box;
+  };
+  const head = (by, text) =>
+    button(text + (sort.by === by ? (sort.down ? " ▼" : " ▲") : ""), () => {
+      sort = { by, down: sort.by === by ? !sort.down : by !== "name" };
+      drawParses();
+    }, { class: "plain" });
+  const rows = [];
+  for (const p of list) {
+    const shown = expanded.has(p.id);
+    const keys = p.records.filter((r) => !$("parse-week").checked || r.this_week).map((r) => r.key);
+    const states = new Map();
+    for (const r of p.records) states.set(r.status, (states.get(r.status) || 0) + 1);
+    rows.push([
+      tick(keys, `Tick ${p.name}`),
+      button(`${shown ? "▾" : "▸"} ${p.name}`, () => {
+        shown ? expanded.delete(p.id) : expanded.add(p.id);
+        drawParses();
+      }, { class: "plain", "aria-expanded": String(shown) }),
+      ...logs.zones.map(([zone]) => raidCell(p, zone)),
+      [...states].map(([s, n]) => `${n} ${s.toLowerCase()}`).join(" · ") + (p.this_week ? "" : " · not signed up"),
+    ]);
+    if (!shown) continue;
+    for (const r of p.records) {
+      rows.push([
+        tick([r.key], `Tick ${r.name}, ${r.raid_name}, ${r.spec}`),
+        el("span", { class: "inner" }, `${r.name}, ${title(r.cls)}`, el("small", { class: "muted" }, r.character || "not linked")),
+        ...logs.zones.map(([zone]) => (zone === r.raid ? el("span", {}, r.character ? `${r.median} / ${r.best}` : "–", el("small", { class: "muted" }, r.spec)) : "")),
+        el("span", { class: r.error ? "down" : "" }, r.error || r.status, el("small", { class: "muted" }, [r.updated, !r.this_week && "not signed up"].filter(Boolean).join(" · "))),
+      ]);
+    }
+  }
+  $("parse-table").replaceChildren(
+    list.length
+      ? table(["", head("name", "Player"), ...logs.zones.map(([zone, name]) => head(zone, `${name} median / best`)), "Status"], rows)
+      : el("p", { class: "muted" }, "Nobody to show. Players appear after you build a schedule or load the week's signups."),
+  );
+  for (const id of ["parse-link", "parse-unlink", "parse-refresh"]) $(id).disabled = !ticked.size;
+  $("parse-count").textContent = ticked.size ? `${ticked.size} records ticked` : "";
+}
+
+const parseJob = async (name, ...args) => {
+  const done = await run(name, ...args);
+  await loadParses(); // also after a failure: part of it may have been saved
+  return done;
+};
+
+$("parse-search").oninput = $("parse-week").onchange = drawParses;
+$("wcl-save").onclick = async () => {
+  if (await parseJob("save_credentials", $("wcl-id").value, $("wcl-secret").value)) $("wcl-secret").value = "";
+};
+$("load-parse-signups").onclick = () => parseJob("load_parse_signups");
+$("parse-refresh").onclick = () => parseJob("refresh_parses", [...ticked], $("parse-reuse").checked);
+$("parse-refresh-all").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked);
+$("parse-unlink").onclick = () => parseJob("unlink", [...ticked]);
+$("parse-link").onclick = async () => {
+  const where = await askText("Link a character", "Paste the character's Warcraft Logs page address, or its numeric ID. It is used for every record you ticked.", {
+    label: "Character page or ID",
+    go: "Find character",
+  });
+  if (where) await parseJob("link", [...ticked], where);
+};
+for (const [id, kind, heading, text] of [
+  ["import-log", "report", "Import characters from a raid log", "Paste a Warcraft Logs report address or code for Onyxia, Barrow Deeps or Hyjal Summit. You review the matches before anything is saved."],
+  ["import-guild", "guild", "Import guild characters", "Paste your guild's Warcraft Logs page address or its ID. You review the matches before anything is saved."],
+]) {
+  $(id).onclick = async () => {
+    const where = await askText(heading, text, { label: "Address", go: "Import" });
+    if (where) await review(await run("import_characters", kind, where));
+  };
+}
+$("review-pending").onclick = async () => review(await run("review_pending"));
+
+/** Go through which imported character belongs to which player. */
+async function review(answer) {
+  if (!answer?.links) return;
+  let links = answer.links;
+  const place = el("div", { class: "tall" });
+  const update = async (name, ...args) => {
+    try {
+      const next = await call(name, ...args);
+      links = next.links;
+      note.textContent = next.message || "";
+    } catch (e) {
+      note.textContent = e.message;
+    }
+    draw();
+  };
+  const note = el("p", { class: "muted", role: "status" });
+  const draw = () => {
+    const rows = links.rows.map((r) => {
+      const choose = el("select", { "aria-label": `Character for ${r.name}` }, ...options([["", "No link"], ...r.options.map(([id, name]) => [String(id), `${name} (${id})`])], r.proposed ? String(r.proposed) : ""));
+      choose.onchange = () => (choose.value ? update("assign_link", r.row, Number(choose.value)) : update("clear_link", r.row));
+      return [r.name, title(r.cls), r.raids.join(", "), r.current.join(", ") || "–", choose, r.reason];
+    });
+    place.replaceChildren(
+      table(["Signed up as", "Class", "Raids", "Linked ID", "Character", "Why"], rows),
+      ...(links.waiting.length ? [el("h3", {}, "Without a player"), el("p", {}, links.waiting.join(", ")), el("p", { class: "muted" }, "Kept for later when you save.")] : []),
+    );
+  };
+  draw();
+  const suggest = button("Suggest the rest by class", () => update("suggest_links"));
+  const save = await dialog(
+    "Who do these characters belong to?",
+    [el("p", { class: "muted" }, `${links.title} · ${links.count} characters`), place, note, suggest],
+    { choices: [{ label: "Save links", value: true, primary: true }] },
+    { wide: true },
+  );
+  if (save) await parseJob("save_links");
+}
+

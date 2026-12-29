@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Raid Builder Web</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-tank" viewBox="0 0 24 24"><path d="M12 2.5 20 5v7c0 5-3.4 8-8 9.5C7.400 20 4 17 4 12V5z"/></symbol>
+  <symbol id="i-healer" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+  <symbol id="i-melee" viewBox="0 0 24 24"><path d="M4 3l10.500 10.500-2 2L3 5zM20 3l1 2-9.500 10.500-2-2zM5 14l5 5-1.500 1.500-1.500-1.500L4.500 21 3 19.500 5.500 17 3.500 15.500zM19 14l1.500 1.500-2 1.500 2.500 2.500-1.500 1.500-2.500-2-1.500 1.500L14 19z"/></symbol>
+  <symbol id="i-caster" viewBox="0 0 24 24"><path d="M15.500 2 17 7l5 1.500L17 10l-1.500 5L14 10 9 8.500 14 7zM10.500 11.500l2 2L5 21l-2-2zM6 3l.8 2.200L9 6l-2.200.8L6 9l-.8-2.200L3 6l2.200-.8z"/></symbol>
+  <symbol id="i-hunter" viewBox="0 0 24 24"><path d="M7 2c8 3 11 7 11 10s-3 7-11 10l-.8-1.600C12 18 15 14.500 15.700 13H2v-2h13.700C15 9.500 12 6 6.200 3.600zM18 8.500 23 12l-5 3.500z"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 24 24"><path d="M10.500 17h3v3h-3zM7 8.500C7 5.500 9 4 12 4s5 1.700 5 4.500c0 3.500-3.500 3.500-3.500 6.500h-3c0-4.500 3.300-4.500 3.300-6.500 0-1-.7-1.700-1.800-1.700s-1.900.7-1.900 1.700z"/></symbol>
+</svg>
+
+<header>
+  <h1>Raid Builder <span>Web</span></h1>
+  <small id="version" class="muted app-only"></small>
+  <p id="file" class="muted"></p>
+  <div class="actions app-only">
+    <button id="reset-week">Reset raid week</button>
+    <button id="build" class="primary">Build raid schedule</button>
+  </div>
+  <input id="picker" type="file" accept=".json,application/json" hidden>
+</header>
+<nav id="nav" class="app-only" aria-label="Pages">
+  <button data-page="setup">Setup</button>
+  <button data-page="rosters">Raid rosters</button>
+  <button data-page="editor">Edit</button>
+  <button data-page="team">Team rosters</button>
+  <button data-page="players">Players</button>
+  <button data-page="attendance">Attendance</button>
+  <button data-page="settings">Settings</button>
+</nav>
+<p id="share-problem" class="down" role="status" hidden></p>
+<div id="job" hidden>
+  <progress id="progress"></progress>
+  <span id="job-text" role="status"></span>
+  <span id="job-time" class="muted"></span>
+  <button id="cancel">Cancel</button>
+</div>
+
+<main id="start"><p id="loading" role="status">Starting…</p></main>
+
+<main id="setup" class="page" hidden>
+  <section class="panel">
+    <h2>Raid-Helper events</h2>
+    <label for="events">One event link or event ID per line, for one Tuesday to Monday raid week.</label>
+    <textarea id="events" data-setup="events" rows="6" spellcheck="false"></textarea>
+    <div class="buttons">
+      <button id="clear-events">Clear</button>
+      <button id="refresh-signups" title="Reads the events again and carries your schedule over">Refresh signups</button>
+      <button id="find-raids">Find Raid Week…</button>
+    </div>
+    <label class="check"><input type="checkbox" data-setup="bench_rotation"> Use bench rotation</label>
+    <p class="muted">Signups are only read. Nothing is changed in Raid-Helper or Discord.</p>
+  </section>
+  <section class="panel">
+    <h2>Onyxia</h2>
+    <label class="check"><input type="checkbox" data-setup="splits"> Splits</label>
+    <label class="row"># of raiders per split <input id="raiders" type="text" inputmode="numeric" data-setup="raiders"></label>
+    <p class="muted">Normally one 40-player raid. With splits, as many full groups of this size as the signups can fill.</p>
+    <h2>Parse Night</h2>
+    <label class="check"><input type="checkbox" data-setup="parse"> Build one high-performance raid from saved Warcraft Logs parses</label>
+    <label class="row">Raid <select id="parse-target" data-setup="parse_target"></select></label>
+    <label class="row">Night <select id="parse-night" data-setup="parse_night"></select></label>
+  </section>
+  <section class="panel wide">
+    <h2>PUGs (optional)</h2>
+    <p class="muted">Pretend players, to see what a few more people would make possible.</p>
+    <div id="pugs"></div>
+    <div class="buttons"><button id="add-pug">Add PUG…</button><span id="extra-raids" class="buttons"></span></div>
+  </section>
+</main>
+
+<main id="rosters" class="page column" hidden>
+  <div id="metrics"></div>
+  <div id="roster-empty">
+    <p>Enter your events on Setup and build a raid schedule, or load one from Team rosters.</p>
+  </div>
+  <div id="roster-tabs" class="tabs">
+    <button data-tab="raids" class="on">Raids</button>
+    <button data-tab="players">Player schedule</button>
+    <button data-tab="warnings" id="warnings-tab">Signup warnings</button>
+    <button data-tab="report">Full report</button>
+    <button data-tab="compare">Placement changes</button>
+    <button data-tab="export">Discord export</button>
+    <button id="edit-rosters" class="primary">Edit raid rosters</button>
+  </div>
+  <div data-part="raids" class="split"><div id="raid-list" class="list"></div><section id="raid-detail" class="panel"></section></div>
+  <section data-part="players" class="panel" hidden>
+    <div class="tools">
+      <input id="player-search" type="search" placeholder="Search player" aria-label="Search player">
+      <select id="player-filter" aria-label="Filter"></select>
+    </div>
+    <div id="player-table"></div>
+  </section>
+  <section data-part="warnings" class="panel" hidden>
+    <p class="muted">Anything odd in the signups. Someone who marks one raid absent keeps their other signups.</p>
+    <ul id="signup-warnings"></ul>
+  </section>
+  <section data-part="report" class="panel" hidden>
+    <div class="tools">
+      <select id="report-mode" aria-label="Report"><option value="readable">Readable report</option><option value="technical">Technical details</option></select>
+      <button id="report-copy">Copy</button><button id="report-save">Save as text</button>
+    </div>
+    <pre id="report-text"></pre>
+  </section>
+  <section data-part="compare" class="panel" hidden>
+    <p id="baseline-status"></p>
+    <div class="tools">
+      <button id="baseline-save">Save as baseline</button><button id="baseline-clear">Clear baseline</button><button id="placement-copy">Copy</button>
+    </div>
+    <pre id="placement-text"></pre>
+  </section>
+  <section data-part="export" class="panel" hidden>
+    <p class="muted">Opening this page also records the week's attendance, so open it for the full week's roster.</p>
+    <div id="export-body">
+      <div class="tools"><select id="export-pick" aria-label="Raid"></select><button id="save-sheet">Export spreadsheet</button><button id="save-pictures">Save all pictures</button><button id="publish">Publish to Raid-Helper…</button></div>
+      <div class="export"><div id="export-messages"></div>
+        <div><img id="export-image" alt="Picture of the roster">
+          <div class="buttons"><button id="copy-picture" class="primary">Copy picture</button><button id="save-picture">Save picture</button></div></div></div>
+    </div>
+    <p id="export-note"></p>
+  </section>
+</main>
+
+<main id="team" class="page column" hidden>
+  <p id="team-where"></p>
+  <details id="team-settings" class="panel">
+    <summary>Team settings</summary>
+    <label class="row">Your name <input id="team-name" type="text" maxlength="40" autocomplete="name"></label>
+    <label class="check local-only"><input type="radio" name="team-backend" value="folder" checked> A shared folder (synced or network drive)</label>
+    <label class="check local-only"><input type="radio" name="team-backend" value="github"> A private GitHub repository</label>
+    <div id="team-folder-box">
+      <label class="row">Shared folder <input id="team-folder" type="text" spellcheck="false" placeholder="C:\Users\you\Dropbox\Raid team"></label>
+      <p class="muted">Paste its path. Everyone on the team uses the same folder.</p>
+    </div>
+    <div id="team-github-box" hidden>
+      <label class="row">Team code <input id="team-code" type="password" autocomplete="off"></label>
+      <div class="buttons"><button id="team-code-apply">Apply code</button><button id="team-code-copy">Copy team code</button></div>
+      <label class="row">Repository <input id="team-repo" type="text" spellcheck="false" placeholder="owner/name"></label>
+      <label class="row">Access token <input id="team-token" type="password" autocomplete="off"></label>
+      <label class="row">Branch (optional) <input id="team-branch" type="text" spellcheck="false"></label>
+    </div>
+    <p class="muted online-only">Paste the team code you were given and click Apply code. It is kept in this browser only
+      and sent to nobody but GitHub. On a shared computer, sign out when you are done.</p>
+    <div class="buttons"><button id="team-save" class="primary">Save team settings</button>
+      <button id="sign-out" class="online-only">Sign out of this browser</button></div>
+  </details>
+  <details id="builder" class="panel online-only">
+    <summary>Builder set-up (once per team)</summary>
+    <p>Building, Raid-Helper and Warcraft Logs run on GitHub's computers, inside your private repository. One officer who is
+      signed in to GitHub sets this up. Save the team settings above first.</p>
+    <label class="row">Public repository of this page <input id="page-repo" type="text" spellcheck="false" placeholder="owner/name"></label>
+    <ol>
+      <li><button id="builder-file">Add the builder to the private repository</button> Opens GitHub with the file filled in. Click <b>Commit changes</b>.
+        If the file is empty, <button id="builder-copy" class="plain">copy its text</button> and paste it.</li>
+      <li><button id="builder-secrets">Add the keys as secrets</button> Add one secret for each name:
+        <code>RAID_HELPER_KEY</code>, <code>WCL_CLIENT_ID</code>, <code>WCL_CLIENT_SECRET</code>. Building works without them.</li>
+      <li><button id="builder-test">Test the builder</button> Takes about a minute.</li>
+    </ol>
+    <p class="muted">The keys never come to this page. If something fails, look at the <button id="builder-actions" class="plain">Actions page</button>.</p>
+  </details>
+  <div class="tools">
+    <label class="row">Raid week <select id="team-week"></select></label>
+    <label class="check"><input type="checkbox" id="show-archived"> Show archived</label>
+    <button id="team-refresh">Refresh</button><button id="archive-old">Archive old raids</button><button id="restore-week" hidden>Restore week</button>
+  </div>
+  <div class="split"><div id="proposals" class="list"></div><section id="proposal-detail" class="panel"></section></div>
+  <div class="buttons">
+    <button id="load-proposal" class="primary">Load as schedule</button>
+    <button id="share-schedule">Save current schedule…</button>
+    <button id="compare">Compare rosters…</button>
+    <button id="last-changes">Changes from last load…</button>
+    <button id="mark-final">Mark as final</button><button id="clear-final">Clear final</button>
+    <button id="open-file">Open a roster file…</button>
+    <button id="sample" class="online-only">Try a made-up week</button>
+  </div>
+</main>
+
+<main id="players" class="page column" hidden>
+  <div id="player-tabs" class="tabs">
+    <button data-tab="profiles">Profiles</button><button data-tab="relationships">Relationships</button><button data-tab="parses">Warcraft Logs parses</button>
+  </div>
+  <div data-part="profiles" class="split">
+    <div><input id="profile-search" type="search" placeholder="Search name, “raid lead”, “low priority”" aria-label="Search profiles"><div id="profile-list" class="list"></div></div>
+    <section id="profile-form" class="panel" hidden>
+      <h2 id="p-name"></h2><p id="p-id" class="muted"></p>
+      <label class="row">Preferred label <input id="p-label" type="text" maxlength="60"></label>
+      <label class="check"><input type="checkbox" id="p-lead"> Raid lead</label><p id="p-lead-why" class="muted"></p>
+      <label class="check"><input type="checkbox" id="p-low"> Low roster priority</label>
+      <p class="muted">Takes away their first-raid, both-raid and rotation bonuses. They can still be rostered.</p>
+      <label for="p-notes">Notes <span class="local-only">(only on this computer)</span><span class="online-only">(your team sees them)</span></label><textarea id="p-notes" rows="3"></textarea>
+      <h3>Confirmed offspecs</h3>
+      <ul id="offspecs"></ul>
+      <div class="tools">
+        <select id="off-class" aria-label="Class"></select>
+        <select id="off-role" aria-label="Role"><option value="tank">Tank</option><option value="healer">Healer</option><option value="dps" selected>DPS</option></select>
+        <select id="off-spec" aria-label="Spec"></select><button id="off-add">Add offspec</button>
+      </div>
+      <h3>Seen in signups</h3><pre id="p-observed"></pre>
+      <h3>Warcraft Logs parses</h3><pre id="p-parses"></pre>
+      <button id="profile-save" class="primary">Save profile</button>
+    </section>
+  </div>
+  <section data-part="relationships" class="panel" hidden>
+    <p class="muted">Gentle preferences about sharing a raid. They follow the person, not the character, and never override signups or lockouts.</p>
+    <div class="tools">
+      <select id="rel-a" aria-label="Player 1"></select><select id="rel-b" aria-label="Player 2"></select>
+      <select id="rel-kind" aria-label="Preference"><option value="friend">Prefer together</option><option value="avoid">Prefer apart</option></select>
+      <button id="rel-add" class="primary">Add or replace</button>
+    </div>
+    <div id="rel-list"></div>
+  </section>
+  <section data-part="parses" class="panel" hidden>
+    <p class="muted online-only">The Warcraft Logs key is kept in your private repository, see Builder set-up on Team rosters.</p>
+    <details id="wcl-key" class="local-only"><summary>Warcraft Logs key</summary>
+      <label class="row">Client ID <input id="wcl-id" type="text" autocomplete="off" spellcheck="false"></label>
+      <label class="row">Client secret <input id="wcl-secret" type="password" autocomplete="off"></label>
+      <p id="wcl-warning"></p><button id="wcl-save">Save key on this computer</button>
+    </details>
+    <div class="tools">
+      <button id="load-parse-signups">Load this week's signups</button>
+      <button id="import-log">Import from raid log…</button><button id="import-guild">Import guild characters…</button><button id="review-pending"></button>
+    </div>
+    <div class="tools">
+      <input id="parse-search" type="search" placeholder="Search player" aria-label="Search player">
+      <label class="check"><input type="checkbox" id="parse-week"> Signed up this week</label>
+      <label class="check"><input type="checkbox" id="parse-reuse" checked> Keep parses from the last 24 hours</label>
+    </div>
+    <div class="tools">
+      <button id="parse-link">Link ticked…</button><button id="parse-unlink">Unlink ticked</button>
+      <button id="parse-refresh">Refresh ticked</button><button id="parse-refresh-all">Refresh all linked</button><span id="parse-count" class="muted"></span>
+    </div>
+    <div id="parse-table"></div>
+  </section>
+</main>
+
+<main id="attendance" class="page column" hidden>
+  <p class="muted">Exported rosters stand for attendance here. They don't prove that someone was there.</p>
+  <p id="attendance-empty" hidden>Nothing is recorded yet. Attendance is recorded when you open Discord export.</p>
+  <div id="attendance-body">
+    <div class="tools"><label class="row">Week <select id="attendance-week"></select></label></div>
+    <div class="split"><div id="attendance-list" class="list"></div><section id="attendance-detail" class="panel"></section></div>
+  </div>
+</main>
+
+<main id="settings" class="page" hidden>
+  <section class="panel">
+    <h2>Signups</h2>
+    <label class="check"><input type="checkbox" data-setup="tentative"> Include tentative signups</label>
+    <label class="check"><input type="checkbox" data-setup="cross_role"> Allow demonstrated tank / healer roles when necessary</label>
+    <label class="check"><input type="checkbox" data-setup="use_profiles"> Use confirmed saved offspecs</label>
+    <h2>Building</h2>
+    <label class="row">Longest time per pass (minutes) <input type="text" inputmode="decimal" data-setup="minutes"></label>
+    <label class="check"><input type="checkbox" data-setup="adaptive"> Stop early when it no longer gets better</label>
+    <label class="row">Patience without a real gain (seconds) <input type="text" inputmode="numeric" data-setup="patience"></label>
+    <label class="row">What counts as a real gain (points) <input type="text" inputmode="numeric" data-setup="improvement"></label>
+    <label class="check"><input type="checkbox" data-setup="relationships"> Apply player relationship preferences</label>
+    <label class="row">Most points they may cost <input type="text" inputmode="numeric" data-setup="relationship_budget"></label>
+    <h2>Parse Night</h2>
+    <label class="row">Use the <select data-setup="parse_metric"><option value="median">median</option><option value="best">best</option></select></label>
+    <label class="row">Points per percentile <input type="text" inputmode="numeric" data-setup="parse_weight"></label>
+    <h2>Data</h2>
+    <p class="muted online-only">Profiles, attendance and settings are shared through your team's private repository.</p>
+    <p class="muted local-only">Profiles, attendance and keys are in this project's <b>data</b> folder. Back it up before updating.</p>
+    <div class="buttons"><button id="import-desktop">Bring over desktop data…</button><input id="desktop-files" type="file" accept=".json,application/json" multiple hidden></div>
+  </section>
+  <section class="panel">
+    <h2>Scoring weights</h2>
+    <p class="muted">Changes are saved as you type and used by the next build.</p>
+    <div id="weights"></div>
+    <div class="buttons"><button id="reset-settings">Reset settings to defaults</button></div>
+  </section>
+</main>
+
+<div id="editor" hidden>
+  <section id="work">
+    <div class="checks">
+      <label><input type="checkbox" id="hide-bench"> Hide bench</label>
+      <label><input type="checkbox" id="empty-nights"> Show nights without raids</label>
+      <label><input type="checkbox" id="incomplete"> Show incomplete raids</label>
+    </div>
+    <div class="checks" id="types"><span class="muted">Show</span></div>
+    <div id="board"></div>
+  </section>
+  <aside>
+    <div class="score">
+      <h2>Draft score</h2>
+      <output id="score"></output>
+      <p id="change" class="muted"></p>
+    </div>
+    <div class="buttons">
+      <button id="undo" disabled>Undo</button>
+      <button id="reset" disabled>Reset</button>
+    </div>
+    <div class="buttons app-only">
+      <button id="apply" class="primary">Apply to schedule</button>
+      <button id="propose">Save proposal…</button>
+      <button id="save-copy">Save as file</button>
+      <button id="discard">Discard</button>
+    </div>
+    <h2>Selected player</h2>
+    <div id="selected"><p class="muted">Select a player.</p></div>
+    <h2>Roster warnings</h2>
+    <ul id="warnings"></ul>
+    <h2>Score changes</h2>
+    <ol id="log"></ol>
+  </aside>
+</div>
+<p id="status" role="status"></p>
+
+<div id="menu" role="menu" hidden></div>
+<dialog id="dialog"></dialog>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

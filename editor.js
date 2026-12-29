@@ -1,0 +1,448 @@
+// The roster editor: draws the board and turns clicks and drags into requests.
+// Every rule, score and warning comes from the Python code.
+
+import { act as send, api, call, download, run } from "./api.js";
+import { $, ROLE, ask, closeMenu, dialog, el, icon, openMenu, paragraph, signed, status } from "./ui.js";
+
+const HINT = matchMedia("(pointer: coarse)").matches
+  ? "Hold a player to pick them up. Hold and let go for more choices."
+  : "Drag onto a player to swap, or an open seat to move. Right-click a player or raid for more.";
+
+let state = null; // what the roster code last described
+let selected = null; // {id, party}
+let busy = false;
+
+/** Whether closing the page would lose edits: online, nothing outside it remembers them. */
+export const unsaved = () => api.online && Boolean(state?.changed);
+const showing = () => state && !$("editor").hidden;
+
+/** Do something to the roster, asking the officer whatever the rules need answered. */
+async function act(action, args = {}, declined = "Nothing changed.") {
+  if (busy) return false;
+  busy = true;
+  const approvals = [];
+  try {
+    for (;;) {
+      const ok = await send(action, args, approvals);
+      if (ok.error) {
+        status(ok.error, true);
+        return false;
+      }
+      if (ok.ask) {
+        const approval = await ask(ok.ask);
+        if (approval === null) {
+          status(declined);
+          return false;
+        }
+        approvals.push(approval);
+        continue;
+      }
+      state = ok.state;
+      status(ok.message || HINT);
+      return true;
+    }
+  } catch (e) {
+    status(e.message, true);
+    return false;
+  } finally {
+    busy = false;
+    draw();
+  }
+}
+
+/** Show a roster that was just opened. */
+async function show(opened) {
+  state = opened;
+  selected = null;
+  if ($("incomplete").checked && !state.incomplete_shown) await act("show_incomplete", { show: true });
+  status(HINT);
+  draw();
+}
+
+/** The editor page, on the current schedule. */
+export async function openPage() {
+  await show(await call("edit"));
+}
+
+// ---------------------------------------------------------------- sharing and discarding
+async function saveProposal() {
+  const note = el("input", { type: "text", maxlength: 200 });
+  const body = [
+    paragraph("Shares this draft with your team. Your own schedule does not change."),
+    el("label", {}, "Note for your team (optional)", note),
+  ];
+  const answer = await dialog("Save proposal", body, { choices: [{ label: "Save proposal", primary: true }] }, {
+    onsubmit: () => ({ note: note.value }),
+  });
+  if (answer) await run("save_proposal", answer.note, true);
+}
+
+async function discard() {
+  if (state.changed) {
+    const go = await dialog("Discard your edits?", paragraph("The schedule stays as it was before you edited it."), {
+      choices: [{ label: "Discard edits", value: true }],
+    });
+    if (!go) return;
+  }
+  await finish("discard_edit");
+}
+
+// ---------------------------------------------------------------- drawing
+function card(player, party) {
+  const name = (player.unsigned ? "! " : "") + (player.lead ? "RL · " : "") + player.name;
+  const node = el(
+    "button",
+    { type: "button", class: "card", title: `${player.name}, ${player.spec} ${player.cls}${player.lead ? ", raid lead" : ""}${player.unsigned ? ", no signup" : ""}` },
+    icon(player.icon),
+    el("b", {}, name),
+    el("span", {}, `${ROLE[player.role] || player.role} · ${player.spec}`),
+  );
+  if (/^[a-z]+$/.test(player.cls)) node.classList.add(player.cls);
+  node.dataset.id = player.id;
+  node.dataset.party = party;
+  if (selected && selected.id === player.id && selected.party === party) node.classList.add("selected");
+  return node;
+}
+
+function drawRaid(raid, night) {
+  const parties = raid.parties.map((party) => {
+    const seats = party.players.map((p) => card(p, party.key));
+    for (let i = 0; i < party.open; i++) seats.push(el("div", { class: "open" }, "+  Open seat"));
+    const node = el("div", { class: "party" }, el("h4", {}, `Party ${party.number}`), ...seats);
+    node.dataset.party = party.key;
+    return node;
+  });
+  const count = { 4: " four", 8: " eight" }[parties.length] || "";
+  const name = raid.incomplete ? `Incomplete · ${raid.name}` : raid.name;
+  const node = el(
+    "section",
+    { class: `raid${count}${raid.incomplete ? " incomplete" : ""}` },
+    el("h3", {}, el("span", {}, name), el("b", {}, `${raid.filled}/${raid.size}`)),
+    el("div", { class: "parties" }, ...parties),
+  );
+  node.dataset.raid = raid.id;
+  node.dataset.night = night;
+  return node;
+}
+
+function drawBench(bench) {
+  const title = `Bench · ${bench.available} available${bench.locked ? ` · ${bench.locked} locked` : ""}`;
+  const groups = bench.groups.map((g) =>
+    el(
+      "div",
+      { class: `group${g.locked ? " locked" : ""}` },
+      el("h4", {}, `${g.label} · ${g.players.length}`),
+      el("div", { class: "cards" }, ...g.players.map((p) => card(p, bench.key))),
+    ),
+  );
+  const node = el(
+    "section",
+    { class: "bench" },
+    el("h3", {}, title),
+    groups.length ? el("div", { class: "groups" }, ...groups) : el("div", { class: "drop" }, "Drop player here"),
+  );
+  node.dataset.party = bench.key;
+  return node;
+}
+
+function draw() {
+  if (!state) return;
+  const board = $("board");
+  const focused = document.activeElement?.closest?.(".card")?.dataset;
+  const [top, left] = [board.scrollTop, board.scrollLeft];
+  const nights = state.nights.filter((n) => n.raids.length || ($("empty-nights").checked && state.types.some((t) => t.shown)));
+  board.replaceChildren(
+    ...nights.map((night) =>
+      el(
+        "section",
+        { class: "night" },
+        el("h2", {}, night.name),
+        el("div", { class: "raids" }, ...night.raids.map((r) => drawRaid(r, night.key))),
+        ...($("hide-bench").checked ? [] : [drawBench(night.bench)]),
+      ),
+    ),
+  );
+  if (!nights.length) {
+    board.append(el("p", {}, state.types.every((t) => t.shown) ? "No night has a scheduled raid." : "No raids to show. Tick a raid above."));
+  }
+  board.scrollTop = top;
+  board.scrollLeft = left;
+  if (focused) findCard(focused.id, focused.party)?.focus({ preventScroll: true });
+
+  const boxes = state.types.map((t) =>
+    el("label", {}, el("input", { type: "checkbox", value: t.key, checked: t.shown, onchange: showTypes }), t.name),
+  );
+  $("types").replaceChildren(el("span", { class: "muted" }, "Show"), ...boxes);
+  $("incomplete").checked = state.incomplete_shown;
+
+  $("score").textContent = state.score.toLocaleString("en-US");
+  $("change").textContent = `${signed(state.change)} vs starting roster. Raid buff points: ${signed(state.buff_change)}`;
+  $("undo").disabled = !state.can_undo;
+  $("reset").disabled = !state.changed;
+  const { name = "", note, week } = state.file;
+  const waiting = state.changed ? " · not applied" : "";
+  $("file").textContent = `${note || name}${week ? ` · week of ${week}` : ""}${waiting}`;
+  $("file").title = name;
+
+  const warnings = state.warnings.length ? state.warnings : ["No role shortages or raids that are not full."];
+  $("warnings").replaceChildren(...warnings.map((w) => el("li", {}, w)));
+  const log = state.log.map(({ note: text, change, reasons }) =>
+    el(
+      "li",
+      {},
+      el("b", { class: change > 0 ? "up" : "down" }, signed(change)),
+      ` ${text}`,
+      ...(reasons.length ? [el("ul", {}, ...reasons.map(([points, why]) => el("li", {}, `${signed(points)} ${why}`)))] : []),
+    ),
+  );
+  $("log").replaceChildren(...(log.length ? log : [el("li", { class: "muted" }, "No score changes yet.")]));
+  $("log").scrollTop = $("log").scrollHeight;
+  drawSelected();
+}
+
+const findCard = (id, party) =>
+  [...document.querySelectorAll("#board .card")].find((c) => c.dataset.id === id && c.dataset.party === party);
+
+async function drawSelected() {
+  const place = $("selected");
+  if (selected && !findCard(selected.id, selected.party)) selected = null;
+  if (!selected) {
+    place.replaceChildren(el("p", { class: "muted" }, "Select a player."));
+    return;
+  }
+  const mine = selected;
+  const ok = await call("player_menu", mine.id, mine.party).catch(() => null);
+  if (!ok || selected !== mine) return;
+  const roles = ok.roles.map((r) => el("option", { value: r, selected: r === ok.role }, ROLE[r]));
+  const change = async (e) => {
+    await act("role", { player: mine.id, party: mine.party, role: e.target.value }, "Role not changed.");
+  };
+  place.replaceChildren(
+    el("b", {}, ok.name),
+    ...ok.details.map((d) => el("p", { class: "muted" }, d)),
+    ...(roles.length ? [el("label", {}, "Role", el("select", { onchange: change }, ...roles))] : [el("p", { class: "muted" }, "Benched")]),
+    el("button", { type: "button", onclick: () => pickDestination(mine) }, "Move / swap…"),
+    el("button", { type: "button", onclick: (e) => playerMenu(mine, e.clientX || 60, e.clientY || 60) }, "More…"),
+  );
+}
+
+function select(node) {
+  selected = node ? { id: node.dataset.id, party: node.dataset.party } : null;
+  for (const c of document.querySelectorAll(".card.selected")) c.classList.remove("selected");
+  node?.classList.add("selected");
+  drawSelected();
+}
+
+// ---------------------------------------------------------------- moving
+async function move(source, party, swap = null) {
+  if (source.party === party && (!swap || swap === source.id)) return;
+  if (isBench(source.party) && isBench(party)) return status("That player is already on the bench.", true);
+  const args = { player: source.id, source: source.party, target: party, swap };
+  if (await act("move", args, "Move cancelled. Roster unchanged.")) {
+    selected = { id: source.id, party };
+    draw();
+  }
+}
+
+const isBench = (party) => party.endsWith("||");
+
+async function pickDestination(source) {
+  const options = [];
+  for (const night of state.nights) {
+    for (const raid of night.raids) {
+      for (const party of raid.parties) {
+        const place = `${night.name} / ${raid.name} / Party ${party.number}`;
+        if (party.open && party.key !== source.party) options.push([`${place}, open seat`, party.key, null]);
+        for (const p of party.players) if (p.id !== source.id) options.push([`${place}, swap with ${p.name}`, party.key, p.id]);
+      }
+    }
+    if (isBench(source.party) || !source.party.startsWith(`${night.key}|`)) continue;
+    options.unshift([`${night.name} / Bench`, night.bench.key, null]);
+    for (const p of night.bench.groups.flatMap((g) => g.players)) {
+      options.push([`${night.name} / Bench, swap with ${p.name}`, night.bench.key, p.id]);
+    }
+  }
+  const list = el("div", { class: "list" });
+  const search = el("input", { type: "search", placeholder: "Type a player, raid or day", "aria-label": "Search" });
+  const fill = () => {
+    const words = search.value.toLowerCase().split(/\s+/);
+    const found = options.filter(([label]) => words.every((w) => label.toLowerCase().includes(w)));
+    list.replaceChildren(
+      ...found.map((o) => el("button", { type: "button", onclick: () => $("dialog").finish(o) }, o[0])),
+    );
+  };
+  search.oninput = fill;
+  fill();
+  const choice = await dialog("Move or swap player", [search, list], { choices: [] });
+  if (choice) await move(source, choice[1], choice[2]);
+}
+
+// ---------------------------------------------------------------- right-click menus
+async function playerMenu(player, x, y) {
+  const ok = await call("player_menu", player.id, player.party).catch(() => null);
+  if (!ok) return;
+  const items = [];
+  if (!isBench(player.party)) {
+    items.push({ label: "Bench", run: () => move(player, `${player.party.split("|")[0]}||`) });
+    if (ok.specs.length > 1) {
+      items.push({
+        label: "Change spec",
+        sub: ok.specs.map((s) => ({
+          label: `${s.current ? "✓ " : ""}${s.spec.replace(/\b\w/g, (c) => c.toUpperCase())} (${ROLE[s.role]})`,
+          hint: s.signed ? "signed up" : "",
+          run: () => s.current || act("spec", { player: player.id, party: player.party, role: s.role, spec: s.spec }, "Spec not changed."),
+        })),
+      });
+    }
+  }
+  items.push({ label: "Move / swap…", run: () => pickDestination(player) });
+  openMenu(ok.name, items, x, y);
+}
+
+async function raidMenu(night, raid, x, y) {
+  const ok = await call("raid_menu", night, raid).catch(() => null);
+  if (!ok) return;
+  const nights = ok.nights.map((n) => ({
+    label: n.day,
+    hint: `${n.signed} of ${ok.size} signed up`,
+    run: () => act("move_raid", { night, raid, to: n.key }, "Raid not moved."),
+  }));
+  openMenu(ok.title, [{ label: "Move to another night", sub: nights }], x, y);
+}
+
+function menuAt(target, x, y) {
+  const player = target.closest(".card");
+  if (player) {
+    select(player);
+    return playerMenu(selected, x, y);
+  }
+  const raid = target.closest(".raid");
+  if (raid) return raidMenu(raid.dataset.night, raid.dataset.raid, x, y);
+}
+
+$("board").addEventListener("contextmenu", (e) => {
+  if (!e.target.closest(".card, .raid")) return;
+  e.preventDefault();
+  if (press?.touch) return; // a long press opens it when the finger lifts
+  const box = e.target.getBoundingClientRect();
+  menuAt(e.target, e.clientX || box.left + 20, e.clientY || box.top + 20);
+});
+addEventListener("keydown", (e) => {
+  const undo = (e.ctrlKey || e.metaKey) && e.key === "z" && !e.target.matches("input, textarea");
+  if (undo && $("menu").hidden && showing() && state.can_undo) act("undo");
+});
+
+// ---------------------------------------------------------------- dragging
+let press = null; // {node, x, y, touch, ghost, target, held}
+
+$("board").addEventListener("pointerdown", (e) => {
+  const node = e.target.closest(".card");
+  if (!node || e.button !== 0 || busy) return;
+  const touch = e.pointerType !== "mouse";
+  press = { node, x: e.clientX, y: e.clientY, at: [e.clientX, e.clientY], touch };
+  // With a finger, moving straight away scrolls; holding first picks the player up.
+  if (touch) press.timer = setTimeout(() => press && pickUp(), 350);
+});
+
+function pickUp() {
+  const { node, at } = press;
+  press.ghost = node.cloneNode(true);
+  press.ghost.classList.add("ghost");
+  document.body.append(press.ghost);
+  document.body.classList.add("dragging");
+  node.classList.add("dragged");
+  follow(...at);
+  press.scroller = setInterval(scrollAtEdge, 16);
+}
+
+function dropTarget(x, y) {
+  const under = document.elementFromPoint(x, y)?.closest("#board .card, #board [data-party]");
+  return under && under !== press.node ? under : null;
+}
+
+function follow(x, y) {
+  press.at = [x, y];
+  press.ghost.style.transform = `translate(${x + 10}px, ${y + 10}px)`;
+  const target = dropTarget(x, y);
+  if (target === press.target) return;
+  press.target?.classList.remove("target");
+  target?.classList.add("target");
+  press.target = target;
+}
+
+function scrollAtEdge() {
+  const [x, y] = press.at;
+  const board = $("board");
+  const scrolls = board.scrollHeight > board.clientHeight + 1 && getComputedStyle(document.body).height !== "auto";
+  const box = scrolls ? board.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const push = (at, low, high) => (at < low + 40 ? at - low - 40 : at > high - 40 ? at - high + 40 : 0) / 4;
+  const [dx, dy] = [push(x, box.left, box.right), push(y, box.top, box.bottom)];
+  if (!dx && !dy) return;
+  board.scrollBy(dx, dy);
+  if (innerWidth <= 860) scrollBy(0, dy);
+  follow(x, y);
+}
+
+addEventListener("pointermove", (e) => {
+  if (!press) return;
+  const far = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
+  if (far) press.moved = true;
+  if (!press.ghost) {
+    if (!far) return;
+    if (press.touch) return endPress(); // scrolling
+    pickUp();
+  }
+  follow(e.clientX, e.clientY);
+});
+addEventListener("touchmove", (e) => press?.ghost && e.preventDefault(), { passive: false });
+
+function endPress() {
+  const done = press;
+  press = null;
+  if (!done) return null;
+  clearTimeout(done.timer);
+  clearInterval(done.scroller);
+  done.ghost?.remove();
+  done.node.classList.remove("dragged");
+  done.target?.classList.remove("target");
+  document.body.classList.remove("dragging");
+  return done;
+}
+
+addEventListener("pointerup", (e) => {
+  const done = endPress();
+  if (!done) return;
+  if (!done.ghost) return select(done.node);
+  if (done.touch && !done.moved) return menuAt(done.node, e.clientX, e.clientY);
+  if (!done.target) return status("Drop onto a player, open seat or bench.");
+  const { id, party } = done.target.dataset;
+  move({ id: done.node.dataset.id, party: done.node.dataset.party }, party, id || null);
+});
+addEventListener("pointercancel", endPress);
+addEventListener("keydown", (e) => e.key === "Escape" && endPress());
+$("board").addEventListener("click", (e) => {
+  // Enter and Space on a focused card; the mouse is handled above.
+  const node = e.target.closest(".card");
+  if (e.detail === 0 && node) select(node);
+});
+
+// ---------------------------------------------------------------- buttons
+function showTypes() {
+  const types = [...document.querySelectorAll("#types input:checked")].map((box) => box.value);
+  act("show_raids", { types });
+}
+
+$("undo").onclick = () => act("undo");
+$("reset").onclick = () => act("reset");
+$("hide-bench").onchange = $("empty-nights").onchange = draw;
+$("incomplete").onchange = (e) => act("show_incomplete", { show: e.target.checked });
+/** Done with this edit; the board is drawn again when the page is opened. */
+async function finish(name) {
+  const done = await run(name);
+  if (done) state = null;
+}
+
+$("apply").onclick = () => finish("apply_edit");
+$("propose").onclick = saveProposal;
+$("discard").onclick = discard;
+$("save-copy").onclick = () => download("file_proposal", "", true);
