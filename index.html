@@ -133,6 +133,11 @@
 
 <main id="team" class="page column" hidden>
   <p id="team-where"></p>
+  <div class="tools">
+    <label class="row">Raid week <select id="team-week"></select></label>
+    <label class="check"><input type="checkbox" id="show-archived"> Show archived</label>
+    <button id="team-refresh">Refresh</button><button id="archive-old">Archive old raids</button><button id="restore-week" hidden>Restore week</button>
+  </div>
   <details id="team-settings" class="panel">
     <summary>Team settings</summary>
     <label class="row">Your name <input id="team-name" type="text" maxlength="40" autocomplete="name"></label>
@@ -154,25 +159,6 @@
     <div class="buttons"><button id="team-save" class="primary">Save team settings</button>
       <button id="sign-out" class="online-only">Sign out of this browser</button></div>
   </details>
-  <details id="builder" class="panel online-only">
-    <summary>Builder set-up (once per team)</summary>
-    <p>Building, Raid-Helper and Warcraft Logs run on GitHub's computers, inside your private repository. One officer who is
-      signed in to GitHub sets this up. Save the team settings above first.</p>
-    <label class="row">Public repository of this page <input id="page-repo" type="text" spellcheck="false" placeholder="owner/name"></label>
-    <ol>
-      <li><button id="builder-file">Add the builder to the private repository</button> Opens GitHub with the file filled in. Click <b>Commit changes</b>.
-        If the file is empty, <button id="builder-copy" class="plain">copy its text</button> and paste it.</li>
-      <li><button id="builder-secrets">Add the keys as secrets</button> Add one secret for each name:
-        <code>RAID_HELPER_KEY</code>, <code>WCL_CLIENT_ID</code>, <code>WCL_CLIENT_SECRET</code>. Building works without them.</li>
-      <li><button id="builder-test">Test the builder</button> Takes about a minute.</li>
-    </ol>
-    <p class="muted">The keys never come to this page. If something fails, look at the <button id="builder-actions" class="plain">Actions page</button>.</p>
-  </details>
-  <div class="tools">
-    <label class="row">Raid week <select id="team-week"></select></label>
-    <label class="check"><input type="checkbox" id="show-archived"> Show archived</label>
-    <button id="team-refresh">Refresh</button><button id="archive-old">Archive old raids</button><button id="restore-week" hidden>Restore week</button>
-  </div>
   <div class="split"><div id="proposals" class="list"></div><section id="proposal-detail" class="panel"></section></div>
   <div class="buttons">
     <button id="load-proposal" class="primary">Load as schedule</button>
@@ -220,7 +206,7 @@
     <div id="rel-list"></div>
   </section>
   <section data-part="parses" class="panel" hidden>
-    <p class="muted online-only">The Warcraft Logs key is kept in your private repository, see Builder set-up on Team rosters.</p>
+    <p class="muted online-only">The Warcraft Logs key is kept in your private repository, see Builder set-up on Settings.</p>
     <details id="wcl-key" class="local-only"><summary>Warcraft Logs key</summary>
       <label class="row">Client ID <input id="wcl-id" type="text" autocomplete="off" spellcheck="false"></label>
       <label class="row">Client secret <input id="wcl-secret" type="password" autocomplete="off"></label>
@@ -279,6 +265,20 @@
     <div id="weights"></div>
     <div class="buttons"><button id="reset-settings">Reset settings to defaults</button></div>
   </section>
+  <details id="builder" class="panel wide online-only">
+    <summary>Builder set-up (once per team)</summary>
+    <p>Building, Raid-Helper and Warcraft Logs run on GitHub's computers, inside your private repository. One officer who is
+      signed in to GitHub sets this up. Save the team settings on Team rosters first.</p>
+    <label class="row">Public repository of this page <input id="page-repo" type="text" spellcheck="false" placeholder="owner/name"></label>
+    <ol>
+      <li><button id="builder-file">Add the builder to the private repository</button> Opens GitHub with the file filled in. Click <b>Commit changes</b>.
+        If the file is empty, <button id="builder-copy" class="plain">copy its text</button> and paste it.</li>
+      <li><button id="builder-secrets">Add the keys as secrets</button> Add one secret for each name:
+        <code>RAID_HELPER_KEY</code>, <code>WCL_CLIENT_ID</code>, <code>WCL_CLIENT_SECRET</code>. Building works without them.</li>
+      <li><button id="builder-test">Test the builder</button> Takes about a minute.</li>
+    </ol>
+    <p class="muted">The keys never come to this page. If something fails, look at the <button id="builder-actions" class="plain">Actions page</button>.</p>
+  </details>
 </main>
 
 <div id="editor" hidden>

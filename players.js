@@ -217,7 +217,7 @@ function drawParses() {
         drawParses();
       }, { class: "plain", "aria-expanded": String(shown) }),
       ...logs.zones.map(([zone]) => raidCell(p, zone)),
-      [...states].map(([s, n]) => `${n} ${s.toLowerCase()}`).join(" · ") + (p.this_week ? "" : " · not signed up"),
+      [...states].map(([s, n]) => `${n} ${s.toLowerCase()}`).join(" · "),
     ]);
     if (!shown) continue;
     for (const r of p.records) {
@@ -225,7 +225,7 @@ function drawParses() {
         tick([r.key], `Tick ${r.name}, ${r.raid_name}, ${r.spec}`),
         el("span", { class: "inner" }, `${r.name}, ${title(r.cls)}`, el("small", { class: "muted" }, r.character || "not linked")),
         ...logs.zones.map(([zone]) => (zone === r.raid ? el("span", {}, r.character ? `${r.median} / ${r.best}` : "–", el("small", { class: "muted" }, r.spec)) : "")),
-        el("span", { class: r.error ? "down" : "" }, r.error || r.status, el("small", { class: "muted" }, [r.updated, !r.this_week && "not signed up"].filter(Boolean).join(" · "))),
+        el("span", { class: r.error ? "down" : "" }, r.error || r.status, el("small", { class: "muted" }, r.updated)),
       ]);
     }
   }
