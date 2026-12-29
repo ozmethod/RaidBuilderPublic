@@ -57,6 +57,7 @@
       <button id="clear-events">Clear</button>
       <button id="refresh-signups" title="Reads the events again and carries your schedule over">Refresh signups</button>
       <button id="find-raids">Find Raid Week…</button>
+      <button id="load-comps" title="Makes the rosters in the events' Composition Tool your schedule">Load Raid-Helper rosters</button>
     </div>
     <label class="check"><input type="checkbox" data-setup="bench_rotation"> Use bench rotation</label>
     <p class="muted">Signups are only read. Nothing is changed in Raid-Helper or Discord.</p>
@@ -76,6 +77,7 @@
     <p class="muted">Pretend players, to see what a few more people would make possible.</p>
     <div id="pugs"></div>
     <div class="buttons"><button id="add-pug">Add PUG…</button><span id="extra-raids" class="buttons"></span></div>
+    <p id="extra-note" class="muted"></p>
   </section>
 </main>
 
@@ -260,6 +262,9 @@
     <div class="buttons"><button id="import-desktop">Bring over desktop data…</button><input id="desktop-files" type="file" accept=".json,application/json" multiple hidden></div>
   </section>
   <section class="panel">
+    <h2>Minimum tanks and healers</h2>
+    <div id="minimums"></div>
+    <p class="muted">A raid needs at least this many to run. A raid's usual maximum rises when its minimum is higher.</p>
     <h2>Scoring weights</h2>
     <p class="muted">Changes are saved as you type and used by the next build.</p>
     <div id="weights"></div>

@@ -307,7 +307,11 @@ async function raidMenu(night, raid, x, y) {
     hint: `${n.signed} of ${ok.size} signed up`,
     run: () => act("move_raid", { night, raid, to: n.key }, "Raid not moved."),
   }));
-  openMenu(ok.title, [{ label: "Move to another night", sub: nights }], x, y);
+  const items = [
+    { label: "Move to another night", sub: nights },
+    { label: "Delete raid", run: () => act("delete_raid", { night, raid }, "Raid not deleted.") },
+  ];
+  openMenu(ok.title, items, x, y);
 }
 
 function menuAt(target, x, y) {

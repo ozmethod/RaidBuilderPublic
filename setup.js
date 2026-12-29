@@ -11,13 +11,14 @@ export function drawSetup() {
   if (!drawn) drawOnce(o, setup);
   for (const box of document.querySelectorAll("[data-setup]")) {
     if (box === document.activeElement) continue;
-    const value = box.dataset.weight ? setup.weights[box.dataset.weight] : setup[box.dataset.setup];
+    const { weight, minimum, role } = box.dataset;
+    const value = weight ? setup.weights[weight] : minimum ? setup.minimums[minimum][role] : setup[box.dataset.setup];
     if (box.type === "checkbox") box.checked = value;
     else box.value = value;
   }
   $("raiders").disabled = !setup.splits;
   for (const id of ["parse-target", "parse-night"]) $(id).disabled = !setup.parse;
-  $("refresh-signups").disabled = !setup.events.trim();
+  $("refresh-signups").disabled = $("load-comps").disabled = !setup.events.trim();
   $("pugs").replaceChildren(
     o.recruits.length
       ? table(
@@ -32,7 +33,8 @@ export function drawSetup() {
         )
       : el("p", { class: "muted" }, "No PUGs added."),
   );
-  for (const b of $("extra-raids").children) b.disabled = !o.can_calculate;
+  for (const b of $("extra-raids").children) b.disabled = Boolean(o.why_not_calculate);
+  $("extra-note").textContent = o.why_not_calculate ? `1 additional: ${o.why_not_calculate}` : "";
 }
 
 function drawOnce(o, setup) {
@@ -55,10 +57,25 @@ function drawOnce(o, setup) {
       return el("label", { class: "row" }, label, box);
     }),
   );
+  const support = (key, role, label) => {
+    const box = el("input", { type: "text", inputmode: "numeric", "aria-label": `${label}: minimum ${role}` });
+    Object.assign(box.dataset, { setup: "minimums", minimum: key, role });
+    return box;
+  };
+  $("minimums").append(
+    table(
+      ["Raid", "Tanks", "Healers"],
+      Object.entries(o.minimum_labels).map(([key, label]) => [label, support(key, "tanks", label), support(key, "healers", label)]),
+    ),
+  );
   for (const box of document.querySelectorAll("[data-setup]")) {
     const text = box.matches('textarea, input[type="text"]');
     box.addEventListener(text ? "input" : "change", () => {
-      if (box.dataset.weight) {
+      if (box.dataset.minimum) {
+        const minimums = {};
+        for (const b of document.querySelectorAll("[data-minimum]")) (minimums[b.dataset.minimum] ||= {})[b.dataset.role] = b.value.trim();
+        setSetup("minimums", minimums);
+      } else if (box.dataset.weight) {
         const weights = [...document.querySelectorAll("[data-weight]")].map((b) => [b.dataset.weight, b.value.trim()]);
         setSetup("weights", Object.fromEntries(weights));
       } else setSetup(box.dataset.setup, box.type === "checkbox" ? box.checked : box.value);
@@ -137,10 +154,15 @@ async function findRaids() {
     return el("label", { class: "tick" }, box, el("span", {}, `${e.date} · ${e.raid} · ${e.title}`, el("small", { class: "muted" }, about)));
   });
   const list = el("div", {}, ...rows);
-  const ids = await dialog("Use these events?", list, { choices: [{ label: "Use ticked events", primary: true }] }, {
-    onsubmit: () => [...list.querySelectorAll("input:checked")].map((i) => i.value),
+  const choice = await dialog("Use these events?", list, {
+    choices: [
+      { label: "Use them and load their rosters", value: "rosters" },
+      { label: "Use ticked events", value: "events", primary: true },
+    ],
   });
-  if (ids) await run("use_found", ids);
+  if (!choice) return;
+  const ids = rows.map((row) => row.querySelector("input")).filter((i) => i.checked).map((i) => i.value);
+  if ((await run("use_found", ids)) && choice === "rosters") await run("load_comps");
 }
 
 $("build").onclick = () => run("build");
@@ -148,6 +170,7 @@ $("cancel").onclick = () => call("cancel");
 $("reset-week").onclick = () => run("reset_week");
 $("clear-events").onclick = clearEvents;
 $("refresh-signups").onclick = () => run("refresh_signups");
+$("load-comps").onclick = () => run("load_comps");
 $("find-raids").onclick = findRaids;
 $("add-pug").onclick = addPug;
 $("reset-settings").onclick = async () => {
