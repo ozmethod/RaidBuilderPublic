@@ -250,6 +250,7 @@ $("wcl-save").onclick = async () => {
 };
 $("load-parse-signups").onclick = () => parseJob("load_parse_signups");
 $("parse-refresh").onclick = () => parseJob("refresh_parses", [...ticked], $("parse-reuse").checked);
+$("parse-refresh-oldest").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked, true);
 $("parse-refresh-all").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked);
 $("parse-unlink").onclick = () => parseJob("unlink", [...ticked]);
 $("parse-link").onclick = async () => {
