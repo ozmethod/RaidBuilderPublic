@@ -1,7 +1,7 @@
 // The Raid channels page: which Discord channels a week needs, their names and permissions.
 
 import { api, call, run, shareSoon } from "./api.js";
-import { $, button, el, options, status, tell } from "./ui.js";
+import { $, button, dialog, el, options, paragraph, status, tell } from "./ui.js";
 
 const CHOICE = { "": "Default", allow: "Allow", deny: "Block" };
 const NEXT = { "": "allow", allow: "deny", deny: "" };
@@ -63,6 +63,7 @@ function draw() {
   $("discord-invite").hidden = !data.invite;
   $("discord-invite").querySelector("a").href = data.invite || "#";
   $("channel-create").textContent = `Create ${data.count} Discord ${data.count === 1 ? "channel" : "channels"}`;
+  $("add-signups").disabled = !data.count;
   drawRights();
 }
 
@@ -134,6 +135,55 @@ $("channel-rights-save").onclick = async () => {
   const sent = rights;
   if ((await save(() => ({ permissions: sent }))) && rights === sent) rights = null;
   drawRights();
+};
+
+// ---------------------------------------------------------------- signups
+/** One raid in the dialog; `read` gives it back as the officer left it. */
+function signupRow(row, channels) {
+  const tick = el("input", { type: "checkbox", checked: !row.problem, "aria-label": `Post ${row.label}` });
+  const channel = el("select", { onchange: () => (tick.checked = true) }, ...options([["", "Choose a channel…"], ...channels.map(([id, name]) => [id, `#${name}`])], row.channel));
+  const name = el("input", { type: "text", value: row.title, maxlength: "200" });
+  const text = el("textarea", { rows: "2" }, row.description);
+  const node = el(
+    "div",
+    { class: "signup" },
+    el("label", { class: "check" }, tick, el("b", {}, row.label)),
+    ...(row.problem ? [el("small", { class: "changed" }, row.problem)] : []),
+    el("label", { class: "row" }, "Channel ", channel),
+    el("label", { class: "row" }, "Title ", name),
+    el("label", { class: "row" }, "Text ", text),
+    ...row.notes.map((note) => el("small", { class: "muted" }, note)),
+  );
+  return { node, tick, read: () => ({ ...row, channel: channel.value, title: name.value, description: text.value }) };
+}
+
+/** Why these signups can't be posted yet, or "". */
+function signupProblem(rows) {
+  if (!rows.length) return "Tick at least one signup.";
+  const open = rows.find((r) => !r.channel || !r.title.trim());
+  if (open) return `Choose a channel and enter a title for ${open.label}.`;
+  return new Set(rows.map((r) => r.channel)).size < rows.length ? "Two signups are for the same channel. Choose another." : "";
+}
+
+$("add-signups").onclick = async () => {
+  await queue;
+  const found = (await run("signup_options", data.week))?.signups;
+  if (!found) return;
+  const rows = found.rows.map((r) => signupRow(r, found.channels));
+  const body = [
+    paragraph("Each ticked raid gets a new Raid-Helper signup in its channel, posted at once. Leader, template and settings are the ones of the last signup for that raid."),
+    el("div", { class: "signups" }, ...rows.map((r) => r.node)),
+  ];
+  for (;;) {
+    const ticked = await dialog("Add signups", body, { choices: [{ label: "Post signups", primary: true }] }, {
+      wide: true,
+      onsubmit: () => rows.filter((r) => r.tick.checked).map((r) => r.read()),
+    });
+    if (!ticked) return status("Nothing was posted.");
+    const problem = signupProblem(ticked);
+    if (!problem) return run("add_signups", ticked);
+    await tell("Add signups", problem);
+  }
 };
 
 // ---------------------------------------------------------------- the rest

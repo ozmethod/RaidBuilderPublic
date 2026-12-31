@@ -259,3 +259,6 @@ button.right.allow { background: #1d4a36; border-color: #3d8a62; color: #b9f5cd;
 button.right.deny { background: #5a2a30; border-color: #a05560; color: #ffd0d0; }
 #discord-invite a, #code-line a { color: var(--accent); }
 #code-line { grid-column: 1 / -1; }
+.signups { display: grid; gap: 12px; max-height: 55vh; overflow: auto; }
+.signup { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid #33475a; border-radius: 8px; }
+.signup label.row { justify-content: start; } .signup label.row > :last-child { flex: 1; }
