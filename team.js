@@ -1,7 +1,7 @@
 // The Team rosters page, and the comparison of two rosters.
 
 import { api, call, run } from "./api.js";
-import { $, askText, copyText, dialog, el, options, status, table, tell } from "./ui.js";
+import { $, askText, copyText, dialog, el, options, pageRepository, status, table, tell } from "./ui.js";
 
 let view = null;
 let picked = null;
@@ -222,12 +222,6 @@ $("last-changes").onclick = async () => showComparison(await call("last_change_v
 $("open-file").onclick = () => $("picker").click();
 
 // ---------------------------------------------------------------- the builder on GitHub
-/** On owner.github.io/name, the public repository is owner/name. */
-function pageRepository() {
-  const [owner, ...rest] = location.hostname.split(".");
-  if (rest.join(".") !== "github.io") return "";
-  return `${owner}/${location.pathname.split("/")[1] || location.hostname}`;
-}
 $("page-repo").value = pageRepository();
 for (const [id, address] of [["builder-file", "new_file"], ["builder-secrets", "secrets"], ["builder-actions", "actions"]]) {
   $(id).onclick = async () => {

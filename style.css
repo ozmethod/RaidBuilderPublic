@@ -257,4 +257,5 @@ details ol li { margin: 8px 0; }
 button.right { width: 100%; min-width: 88px; }
 button.right.allow { background: #1d4a36; border-color: #3d8a62; color: #b9f5cd; }
 button.right.deny { background: #5a2a30; border-color: #a05560; color: #ffd0d0; }
-#discord-invite a { color: var(--accent); }
+#discord-invite a, #code-line a { color: var(--accent); }
+#code-line { grid-column: 1 / -1; }

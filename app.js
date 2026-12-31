@@ -94,14 +94,16 @@ if (location.protocol === "file:") {
     await connect();
     document.body.classList.add("connected", api.online ? "online" : "local");
     await refreshOverview();
+    const problem = api.overview.resume_problem;
     $("start").hidden = true;
     const wanted = location.hash.slice(1);
     const tab = document.querySelector(`#nav [data-page="${CSS.escape(wanted)}"]`);
     const usable = tab?.offsetParent && !tab.disabled;
     const first = api.overview.has_raids ? "rosters" : api.online && !api.overview.team_ready ? "team" : "setup";
     await api.show(usable ? wanted : first);
-    if (api.overview.task) resume(api.overview.task);
     document.body.dataset.ready = "yes";
+    if (api.overview.task) resume(api.overview.task);
+    else if (problem) tell("A job was not finished", problem);
   } catch (e) {
     $("loading").textContent = `Raid Builder Web could not start: ${e.message}`;
   }

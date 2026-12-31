@@ -43,7 +43,16 @@ function startWorker() {
       if (data.crash) fail(new Error(`Something went wrong: ${data.crash.trim().split("\n").pop()}`));
       else done(data.answer);
     };
-    worker.onerror = (e) => reject(new Error(e.message || "unknown error"));
+    worker.onerror = (e) => {
+      reject(new Error(e.message || "unknown error"));
+      // After the start: nothing more will be answered.
+      const stopped = () => new Error(`This page stopped working (${e.message || "unknown error"}). Reload it to go on.`);
+      for (const { reject: fail } of waiting.values()) fail(stopped());
+      waiting.clear();
+      send = getFile = async () => {
+        throw stopped();
+      };
+    };
   });
 }
 
@@ -86,7 +95,27 @@ export async function flush() {
   for (const key of Object.keys(changes)) delete pending[key];
   api.overview = await call("save_setup", changes);
   api.changed();
+  shareSoon();
 }
+
+// ---------------------------------------------------------------- sharing small changes
+const SHARE_PAUSE = 10000;
+let sharing = null;
+
+/** Online: put quick changes in the team's repository together, once there are no more. */
+export function shareSoon() {
+  if (!api.online) return;
+  clearTimeout(sharing);
+  sharing = setTimeout(shareNow, SHARE_PAUSE);
+}
+
+function shareNow() {
+  clearTimeout(sharing);
+  sharing = null;
+  call("share_now").then(refreshOverview, () => {}); // a problem is shown on the page
+}
+
+addEventListener("visibilitychange", () => document.hidden && sharing && shareNow());
 
 export async function refreshOverview() {
   api.overview = await call("overview");
@@ -133,12 +162,21 @@ function chooseRaids({ events, raids }) {
 }
 
 /** Do something that may take a while or ask questions. Resolves to what came out, or null. */
-export async function run(name, ...args) {
-  try {
+export function run(name, ...args) {
+  return finish(async () => {
     await flush();
     // Online, even short requests may wait for GitHub.
     if (api.online) status("Working…");
-    let outcome = await call(name, ...args);
+    return call(name, ...args);
+  });
+}
+
+/** Pick a job up again after the page was reloaded. */
+export const resume = (task) => finish(async () => ({ task }));
+
+async function finish(start) {
+  try {
+    let outcome = await start();
     for (;;) {
       if (outcome.task) outcome = await follow(outcome.task);
       else if (outcome.problem) throw new Error(outcome.problem);
@@ -170,15 +208,6 @@ export async function run(name, ...args) {
     await tell("That didn't work", e.message);
     return null;
   }
-}
-
-/** Pick a job up again after the page was reloaded. */
-export async function resume(task) {
-  const outcome = await follow(task);
-  await refreshOverview();
-  if (outcome.view) await api.show(outcome.view, true);
-  if (outcome.message) status(outcome.message);
-  if (outcome.problem) await tell("That didn't work", outcome.problem);
 }
 
 // ---------------------------------------------------------------- files

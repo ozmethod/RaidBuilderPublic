@@ -1,7 +1,7 @@
 // The Setup and Settings pages. Boxes marked with data-setup are kept by the helper.
 
 import { api, call, flush, run, setSetup } from "./api.js";
-import { $, askText, button, dialog, el, options, paragraph, status, table, tell, title } from "./ui.js";
+import { $, askText, button, dialog, el, options, pageRepository, paragraph, status, table, tell, title } from "./ui.js";
 
 let drawn = false;
 
@@ -38,6 +38,9 @@ export function drawSetup() {
 }
 
 function drawOnce(o, setup) {
+  const code = o.code_page || (pageRepository() && `https://github.com/${pageRepository()}`);
+  $("code-line").hidden = !code;
+  if (code) $("code-link").href = code;
   drawn = true;
   $("parse-target").append(...options(o.parse_targets));
   $("parse-night").append(...options([["any", "First night it runs"], ...o.days]));

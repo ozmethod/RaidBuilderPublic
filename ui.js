@@ -5,6 +5,13 @@ export const ROLE = { tank: "Tank", healer: "Healer", dps: "DPS" };
 export const signed = (n) => (n < 0 ? "−" : "+") + Math.abs(n).toLocaleString("en-US");
 export const title = (text) => text.replace(/\b\w/g, (c) => c.toUpperCase());
 
+/** On owner.github.io/name, the public repository is owner/name. */
+export function pageRepository({ hostname, pathname } = location) {
+  const [owner, ...rest] = hostname.split(".");
+  if (rest.join(".") !== "github.io") return "";
+  return `${owner}/${pathname.split("/")[1] || hostname}`;
+}
+
 /** The day of a saved time as it is on this computer, such as 2026-12-30. */
 export function localDay(time) {
   const d = new Date(time);

@@ -1,6 +1,6 @@
 // The Raid channels page: which Discord channels a week needs, their names and permissions.
 
-import { api, call, run } from "./api.js";
+import { api, call, run, shareSoon } from "./api.js";
 import { $, button, el, options, status, tell } from "./ui.js";
 
 const CHOICE = { "": "Default", allow: "Allow", deny: "Block" };
@@ -9,31 +9,46 @@ const NEXT = { "": "allow", allow: "deny", deny: "" };
 let data = null;
 let rights = null; // unsaved permissions, or null
 let queue = Promise.resolve(); // changes are saved one after the other
+let waiting = 0; // changes in the queue
 
 export async function openPage() {
   data = await call("raid_channels", data?.week);
   draw();
 }
 
-/** Save a change and show what came of it. */
-function save(change) {
-  queue = queue
-    .then(async () => {
-      data = await call("save_channels", data.week, change);
+/**
+ * Save a change, made by `make` from what is saved by then; resolves to whether that worked.
+ * Changes wait for each other, and the page is drawn anew after the last one.
+ */
+function save(make) {
+  waiting += 1;
+  const saved = queue.then(async () => {
+    try {
+      data = await call("save_channels", data.week, make());
       status("Saved.");
-    })
-    .catch((e) => tell("That was not saved", e.message))
-    .then(draw);
-  return queue;
+      shareSoon();
+      return true;
+    } catch (e) {
+      await tell("That was not saved", e.message);
+      return false;
+    } finally {
+      waiting -= 1;
+      if (!waiting) draw();
+    }
+  });
+  queue = saved;
+  return saved;
 }
 
 const plan = () => Object.fromEntries(data.days.map((d, i) => [i, d.raids.map(({ raid, time }) => ({ raid, time }))]));
 
-/** Change one day's raids, then save the week. */
-function change(day, raids) {
-  const next = plan();
-  next[day] = raids.length === 1 && !raids[0].raid ? [] : raids;
-  save({ plan: next });
+/** Change one day's raids: `edit` gets the day as it is when its turn comes. */
+function change(day, edit) {
+  return save(() => {
+    const next = plan();
+    next[day] = edit(next[day]);
+    return { plan: next };
+  });
 }
 
 function draw() {
@@ -52,8 +67,7 @@ function draw() {
 }
 
 function drawDay(day, d) {
-  const raids = day.raids.map(({ raid, time }) => ({ raid, time }));
-  const set = (i, part) => change(d, raids.map((r, n) => (n === i ? { ...r, ...part } : r)));
+  const set = (i, part) => change(d, (raids) => raids.map((r, n) => (n === i ? { ...r, ...part } : r)));
   const rows = day.raids.map((r, i) => {
     const times = data.times.some(([t]) => t === r.time) ? data.times : [[r.time, r.time], ...data.times];
     const which = `${day.name}, raid ${i + 1}`;
@@ -67,11 +81,11 @@ function drawDay(day, d) {
       );
     }
     if (r.changed) found.push(el("small", { class: "changed" }, "Changed from last week"));
-    if (i) found.push(button("Remove", () => change(d, raids.filter((_, n) => n !== i)), { class: "small", "aria-label": `Remove ${which}` }));
+    if (i) found.push(button("Remove", () => change(d, (raids) => raids.filter((_, n) => n !== i)), { class: "small", "aria-label": `Remove ${which}` }));
     return el("div", { class: "tools" }, ...found);
   });
-  const add = button("Add another raid", () => change(d, [...raids, { ...raids[raids.length - 1] }]), { class: "small", "aria-label": `Add another raid on ${day.name}` });
-  const more = raids[0].raid && raids.length < data.most ? [add] : [];
+  const add = button("Add another raid", () => change(d, (raids) => (raids.length < data.most ? [...raids, { ...raids[raids.length - 1] }] : raids)), { class: "small", "aria-label": `Add another raid on ${day.name}` });
+  const more = day.raids[0].raid && day.raids.length < data.most ? [add] : [];
   return el("div", { class: "day" }, el("div", {}, el("b", {}, day.name), " ", el("span", { class: "muted" }, day.date)), el("div", { class: "day-raids" }, ...rows), ...more);
 }
 
@@ -118,20 +132,20 @@ function drawRights() {
 $("channel-role-add").onclick = () => edit((all) => (all[$("channel-role").value] = {}));
 $("channel-rights-save").onclick = async () => {
   const sent = rights;
-  await save({ permissions: sent });
-  if (rights === sent && data.permissions.every((r) => r.id in sent)) rights = null;
+  if ((await save(() => ({ permissions: sent }))) && rights === sent) rights = null;
   drawRights();
 };
 
 // ---------------------------------------------------------------- the rest
 $("channel-week").onchange = async (e) => {
+  const week = e.target.value; // the box is drawn anew when a save ends
   await queue;
-  data.week = e.target.value;
+  data.week = week;
   await openPage();
 };
-$("channel-reset").onclick = () => save({ plan: null });
-$("channel-pattern").onchange = (e) => save({ pattern: e.target.value });
-$("channel-category").onchange = (e) => save({ category: e.target.value });
+$("channel-reset").onclick = () => save(() => ({ plan: null }));
+$("channel-pattern").onchange = ({ target: { value } }) => save(() => ({ pattern: value }));
+$("channel-category").onchange = ({ target: { value } }) => save(() => ({ category: value }));
 $("discord-load").onclick = async () => {
   const done = await run("load_discord", $("discord-server").value, api.online ? "" : $("discord-token").value);
   if (done) $("discord-token").value = "";
