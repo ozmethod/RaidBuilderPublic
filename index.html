@@ -34,6 +34,7 @@
   <button data-page="rosters">Raid rosters</button>
   <button data-page="editor">Edit</button>
   <button data-page="team">Team rosters</button>
+  <button data-page="channels">Raid channels</button>
   <button data-page="players">Players</button>
   <button data-page="attendance">Attendance</button>
   <button data-page="settings">Settings</button>
@@ -173,6 +174,43 @@
   </div>
 </main>
 
+<main id="channels" class="page column" hidden>
+  <div class="tools">
+    <label class="row">Raid week <select id="channel-week"></select></label>
+    <button id="channel-reset">Same as last week</button>
+    <span id="channel-copied" class="muted"></span>
+  </div>
+  <section class="panel">
+    <h2>Raids by day</h2>
+    <div id="channel-days"></div>
+  </section>
+  <section class="panel">
+    <h2>Channel permissions</h2>
+    <p class="muted">Used for every channel created here. Click a setting to change it. Default follows the role's normal permissions on your server.</p>
+    <div id="channel-rights"></div>
+    <div class="tools">
+      <select id="channel-role" aria-label="Role to add"></select><button id="channel-role-add">Add role</button>
+      <button id="channel-rights-save" class="primary">Save permissions</button><span id="channel-rights-state" class="muted" role="status"></span>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Channel names</h2>
+    <label class="row">Discord category <select id="channel-category"></select></label>
+    <label class="row">Name template <input id="channel-pattern" type="text" spellcheck="false" maxlength="200"></label>
+    <p class="muted">Parts you can use: {month} {day} {time} {tz} {weekday} {raid}</p>
+  </section>
+  <section class="panel">
+    <h2>Discord server</h2>
+    <p class="muted">Roles and categories come from your server, through the bot token. Reading them changes nothing in Discord.</p>
+    <label class="row">Discord server ID <input id="discord-server" type="text" spellcheck="false" autocomplete="off"></label>
+    <label class="row local-only">Bot token <input id="discord-token" type="password" autocomplete="off"></label>
+    <p class="muted online-only">The bot token is the DISCORD_BOT_TOKEN secret of your private repository, see Builder set-up on Settings.</p>
+    <p id="discord-invite" hidden>The bot is not on your server yet. <a target="_blank" rel="noopener">Invite it</a>, then load again.</p>
+    <button id="discord-load">Load roles and categories</button>
+  </section>
+  <div class="tools"><button id="channel-create" class="primary" disabled></button><span class="muted">Creating channels is not switched on yet.</span></div>
+</main>
+
 <main id="players" class="page column" hidden>
   <div id="player-tabs" class="tabs">
     <button data-tab="profiles">Profiles</button><button data-tab="relationships">Relationships</button><button data-tab="parses">Warcraft Logs parses</button>
@@ -277,9 +315,9 @@
     <label class="row">Public repository of this page <input id="page-repo" type="text" spellcheck="false" placeholder="owner/name"></label>
     <ol>
       <li><button id="builder-file">Add the builder to the private repository</button> Opens GitHub with the file filled in. Click <b>Commit changes</b>.
-        If the file is empty, <button id="builder-copy" class="plain">copy its text</button> and paste it.</li>
+        If the file is empty or already there, <button id="builder-copy" class="plain">copy its text</button> and paste it over everything in the file.</li>
       <li><button id="builder-secrets">Add the keys as secrets</button> Add one secret for each name:
-        <code>RAID_HELPER_KEY</code>, <code>WCL_CLIENT_ID</code>, <code>WCL_CLIENT_SECRET</code>. Building works without them.</li>
+        <code>RAID_HELPER_KEY</code>, <code>WCL_CLIENT_ID</code>, <code>WCL_CLIENT_SECRET</code>, <code>DISCORD_BOT_TOKEN</code>. Building works without them.</li>
       <li><button id="builder-test">Test the builder</button> Takes about a minute.</li>
     </ol>
     <p class="muted">The keys never come to this page. If something fails, look at the <button id="builder-actions" class="plain">Actions page</button>.</p>

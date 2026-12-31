@@ -245,3 +245,16 @@ details[open] > summary { margin-bottom: 10px; } details > * + * { margin-top: 1
   #file { order: 5; width: 100%; }
 }
 details ol li { margin: 8px 0; }
+
+/* Raid channels */
+.day { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 8px 14px; align-items: start; padding: 8px 0; border-top: 1px solid #33475a; }
+.day > div:first-child { padding-top: 7px; }
+.day-raids { display: grid; gap: 8px; }
+.day code { font: 14px Consolas, ui-monospace, monospace; color: #a9dbff; overflow-wrap: anywhere; }
+.day .small { padding: 6px 12px; }
+.changed { color: var(--waiting); }
+@media (max-width: 760px) { .day { grid-template-columns: minmax(0, 1fr); } .day > button { justify-self: start; } }
+button.right { width: 100%; min-width: 88px; }
+button.right.allow { background: #1d4a36; border-color: #3d8a62; color: #b9f5cd; }
+button.right.deny { background: #5a2a30; border-color: #a05560; color: #ffd0d0; }
+#discord-invite a { color: var(--accent); }

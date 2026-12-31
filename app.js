@@ -1,6 +1,7 @@
 // Starts the page: finds out what it is connected to, and switches between the pages.
 
 import { api, connect, flush, refreshOverview, resume, run } from "./api.js";
+import * as channels from "./channels.js";
 import * as editor from "./editor.js";
 import * as history from "./history.js";
 import * as players from "./players.js";
@@ -9,7 +10,7 @@ import { drawSetup } from "./setup.js";
 import * as team from "./team.js";
 import { $, el, status, tell } from "./ui.js";
 
-const PAGES = { setup: {}, rosters, editor, team, players, attendance: history, settings: {} };
+const PAGES = { setup: {}, rosters, editor, team, channels, players, attendance: history, settings: {} };
 let page = null;
 
 /** Open one of the pages. With `forced`, the helper asked for it after doing something. */
