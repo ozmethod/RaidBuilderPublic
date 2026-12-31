@@ -5,6 +5,12 @@ export const ROLE = { tank: "Tank", healer: "Healer", dps: "DPS" };
 export const signed = (n) => (n < 0 ? "−" : "+") + Math.abs(n).toLocaleString("en-US");
 export const title = (text) => text.replace(/\b\w/g, (c) => c.toUpperCase());
 
+/** The day of a saved time as it is on this computer, such as 2026-12-30. */
+export function localDay(time) {
+  const d = new Date(time);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+}
+
 /** An element with text or children. Text is never read as HTML. */
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);

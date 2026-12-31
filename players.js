@@ -1,7 +1,7 @@
 // The Players page: profiles, relationships and Warcraft Logs parses.
 
 import { api, call, run } from "./api.js";
-import { $, askText, button, dialog, el, options, paragraph, status, table, title } from "./ui.js";
+import { $, askText, button, dialog, el, localDay, options, paragraph, status, table, title } from "./ui.js";
 
 let part = "profiles";
 
@@ -79,7 +79,7 @@ export async function openProfile(id) {
     ? `Ticked automatically: ${open.lead_reason}. Untick and save if that is wrong; it stays off.`
     : "The schedule tries hard to put a raid lead in every raid.";
   $("p-observed").textContent = [`Names: ${open.aliases.join(", ")}`, ...open.observed].join("\n");
-  $("p-parses").textContent = open.parses.join("\n") || "No linked parses.";
+  $("p-parses").textContent = open.parses.map(([text, time]) => `${text} (${time ? localDay(time) : "not refreshed"})`).join("\n") || "No linked parses.";
   $("off-class").replaceChildren(...options(open.classes.map((c) => [c, title(c)])));
   offOptions();
   drawOffspecs();
@@ -165,12 +165,55 @@ async function loadParses() {
   drawParses();
 }
 
+const result = (r) => (r.median === r.best && Number.isNaN(parseFloat(r.median)) ? r.median : `${r.median} / ${r.best}`);
+
+/** The records of one player, one list for each character and spec. */
+function bySpec(records) {
+  const lines = new Map();
+  for (const r of records) {
+    const key = [r.name, r.cls, r.spec].join("|");
+    lines.set(key, [...(lines.get(key) || []), r]);
+  }
+  return [...lines.values()];
+}
+
+/** The character that a spec's records are linked to; raids can have different ones. */
+function linkedTo(line) {
+  const found = new Map(); // by ID, as a record without a score doesn't know the name
+  for (const { character } of line) {
+    const id = character.match(/\d+(?=\)?$)/)?.[0];
+    if (id && !found.get(id)?.includes("(")) found.set(id, character);
+  }
+  return [...found.values()].join(", ") || "not linked";
+}
+
+/** What to say about a spec's records together, and when the one checked longest ago was. */
+function lineStatus(line) {
+  const raids = new Map();
+  for (const r of line) raids.set(r.status, [...(raids.get(r.status) || []), r.raid_name]);
+  const days = line.map((r) => r.updated).filter(Boolean).sort();
+  const errors = [...new Set(line.map((r) => r.error).filter(Boolean))];
+  let text = [...raids.keys()][0];
+  if (raids.size > 1) {
+    const open = [...raids].filter(([s]) => s !== "Saved" && s !== "No logs");
+    text = open.map(([s, names]) => `${s}: ${names.join(", ")}`).join(" · ") || "Checked";
+  }
+  return el(
+    "span",
+    { class: raids.has("Failed") ? "down" : "" },
+    text,
+    ...errors.map((e) => el("small", {}, e)),
+    el("small", { class: "muted" }, days.length ? localDay(days[0]) : ""),
+  );
+}
+
 /** One player's result for one raid: the values, or why there are none. */
 function raidCell(p, zone) {
   const here = p.records.filter((r) => r.raid === zone);
-  const scored = here.filter((r) => r.median !== "–");
-  if (scored.length === 1) return `${scored[0].median} / ${scored[0].best}`;
+  const scored = here.filter((r) => r.median !== "–" && r.median !== "No logs");
+  if (scored.length === 1) return result(scored[0]);
   if (scored.length > 1) return "Several: see details";
+  if (here.some((r) => r.median === "No logs")) return "No logs";
   return here.some((r) => r.character) ? "Linked" : here.length ? "–" : "";
 }
 
@@ -220,12 +263,16 @@ function drawParses() {
       [...states].map(([s, n]) => `${n} ${s.toLowerCase()}`).join(" · "),
     ]);
     if (!shown) continue;
-    for (const r of p.records) {
+    for (const line of bySpec(p.records)) {
+      const { name, cls, spec } = line[0];
       rows.push([
-        tick([r.key], `Tick ${r.name}, ${r.raid_name}, ${r.spec}`),
-        el("span", { class: "inner" }, `${r.name}, ${title(r.cls)}`, el("small", { class: "muted" }, r.character || "not linked")),
-        ...logs.zones.map(([zone]) => (zone === r.raid ? el("span", {}, r.character ? `${r.median} / ${r.best}` : "–", el("small", { class: "muted" }, r.spec)) : "")),
-        el("span", { class: r.error ? "down" : "" }, r.error || r.status, el("small", { class: "muted" }, r.updated)),
+        tick(line.map((r) => r.key), `Tick ${name}, ${spec}`),
+        el("span", { class: "inner" }, `${name}, ${title(cls)}, ${spec}`, el("small", { class: "muted" }, linkedTo(line))),
+        ...logs.zones.map(([zone]) => {
+          const r = line.find((x) => x.raid === zone);
+          return r ? el("span", r.updated ? { title: `Checked ${localDay(r.updated)}` } : {}, r.character ? result(r) : "–") : "";
+        }),
+        lineStatus(line),
       ]);
     }
   }
