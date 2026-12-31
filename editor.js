@@ -113,7 +113,7 @@ function drawRaid(raid, night) {
     return node;
   });
   const count = { 4: " four", 8: " eight" }[parties.length] || "";
-  const name = raid.incomplete ? `Incomplete · ${raid.name}` : raid.name;
+  const name = raid.incomplete ? `Incomplete · ${raid.name}` : `${raid.name}${raid.parse ? " · Parse Night" : ""}`;
   const node = el(
     "section",
     { class: `raid${count}${raid.incomplete ? " incomplete" : ""}` },
@@ -177,6 +177,7 @@ function draw() {
 
   $("score").textContent = state.score.toLocaleString("en-US");
   $("change").textContent = `${signed(state.change)} vs starting roster. Raid buff points: ${signed(state.buff_change)}`;
+  $("boss-dps").replaceChildren(...state.dps.map(([name, text]) => el("li", {}, `${name}: ${text}`)));
   $("undo").disabled = !state.can_undo;
   $("reset").disabled = !state.changed;
   const { name = "", note, week } = state.file;

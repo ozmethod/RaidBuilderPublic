@@ -49,6 +49,8 @@ aside h2 { margin-top: 10px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 #status { padding: 8px 16px; min-height: 37px; border-top: 1px solid #2a3644; }
 #status.problem { color: var(--waiting); }
+#boss-dps { list-style: none; padding: 0; margin: 4px 0; font-size: 14px; }
+.score h3 { margin: 8px 0 0; font-size: 14px; }
 #warnings, #log { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 #log { max-height: 340px; overflow: auto; }
 #log b { font-variant-numeric: tabular-nums; }

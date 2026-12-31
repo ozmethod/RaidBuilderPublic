@@ -165,7 +165,11 @@ async function loadParses() {
   drawParses();
 }
 
-const result = (r) => (r.median === r.best && Number.isNaN(parseFloat(r.median)) ? r.median : `${r.median} / ${r.best}`);
+const result = (r) =>
+  r.median === r.best && Number.isNaN(parseFloat(r.median)) ? r.median : `${r.median} / ${r.best}${r.amount ? ` · ${r.amount}` : ""}`;
+
+/** The tooltip of a result: when it was checked, and the best DPS on each boss. */
+const resultTip = (r) => [r.updated && `Checked ${localDay(r.updated)}`, r.bosses && `Best on each boss: ${r.bosses}`].filter(Boolean).join(". ");
 
 /** The records of one player, one list for each character and spec. */
 function bySpec(records) {
@@ -270,7 +274,7 @@ function drawParses() {
         el("span", { class: "inner" }, `${name}, ${title(cls)}, ${spec}`, el("small", { class: "muted" }, linkedTo(line))),
         ...logs.zones.map(([zone]) => {
           const r = line.find((x) => x.raid === zone);
-          return r ? el("span", r.updated ? { title: `Checked ${localDay(r.updated)}` } : {}, r.character ? result(r) : "–") : "";
+          return r ? el("span", resultTip(r) ? { title: resultTip(r) } : {}, r.character ? result(r) : "–") : "";
         }),
         lineStatus(line),
       ]);

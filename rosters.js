@@ -59,7 +59,7 @@ function drawRaids() {
             drawRaids();
           },
         },
-        el("span", {}, el("small", {}, r.night), r.name + (r.parse ? " ★" : "")),
+        el("span", {}, el("small", {}, r.night), r.name + (r.parse ? " ★ Parse Night" : "")),
         el("b", {}, r.incomplete ? `Incomplete ${r.filled}/${r.size}` : r.cancelled ? "Not running" : `${r.filled}/${r.size}`),
       ),
     ),
@@ -68,7 +68,7 @@ function drawRaids() {
   if (!r) return $("raid-detail").replaceChildren(el("p", {}, "No raids could be scheduled."));
   const covered = (e) => el("span", { class: e.covered ? "up" : "down" }, e.covered ? "Yes" : "No");
   $("raid-detail").replaceChildren(
-    el("h2", {}, `${r.night} · ${r.name}${r.parse ? ", Parse Night" : ""}${data.state ? ` (${data.state})` : ""}`),
+    el("h2", {}, `${r.night} · ${r.name}${r.parse ? " · Parse Night" : ""}${data.state ? ` (${data.state})` : ""}`),
     ...r.lines.map((line) => el("p", {}, line)),
     el(
       "div",
