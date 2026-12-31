@@ -162,6 +162,9 @@ async function loadParses() {
   $("review-pending").textContent = `Characters without a player (${logs.pending})`;
   $("review-pending").disabled = !logs.pending;
   $("load-parse-signups").hidden = logs.has_signups;
+  if ($("parse-raid").length === 1) {
+    $("parse-raid").append(...logs.zones.map(([zone, name]) => el("option", { value: zone }, name)));
+  }
   drawParses();
 }
 
@@ -300,9 +303,9 @@ $("wcl-save").onclick = async () => {
   if (await parseJob("save_credentials", $("wcl-id").value, $("wcl-secret").value)) $("wcl-secret").value = "";
 };
 $("load-parse-signups").onclick = () => parseJob("load_parse_signups");
-$("parse-refresh").onclick = () => parseJob("refresh_parses", [...ticked], $("parse-reuse").checked);
-$("parse-refresh-oldest").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked, true);
-$("parse-refresh-all").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked);
+$("parse-refresh").onclick = () => parseJob("refresh_parses", [...ticked], $("parse-reuse").checked, false, $("parse-raid").value);
+$("parse-refresh-oldest").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked, true, $("parse-raid").value);
+$("parse-refresh-all").onclick = () => parseJob("refresh_parses", null, $("parse-reuse").checked, false, $("parse-raid").value);
 $("parse-unlink").onclick = () => parseJob("unlink", [...ticked]);
 $("parse-link").onclick = async () => {
   const where = await askText("Link a character", "Paste the character's Warcraft Logs page address, or its numeric ID. It is used for every record you ticked.", {
