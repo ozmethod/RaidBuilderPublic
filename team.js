@@ -6,6 +6,7 @@ import { $, askText, copyText, dialog, el, options, pageRepository, status, tabl
 let view = null;
 let picked = null;
 let week = null;
+let filled = ""; // the saved team settings that the boxes show
 
 // ---------------------------------------------------------------- comparing
 const KINDS = { new: ["new to the roster", "in"], dropped: ["dropped", "out"], moved: ["moved to other raids", "moved"], adjusted: ["party or role changed", "role"] };
@@ -93,8 +94,13 @@ async function compare() {
 
 // ---------------------------------------------------------------- the list
 export async function openPage() {
+  // First, as the list can't be read with an expired token, and the new one is entered here.
+  if (!filled) fillSettings(await call("team_settings"));
   const found = await run("team_list", week, $("show-archived").checked);
-  if (!found?.team) return;
+  if (!found?.team) {
+    if (!view) $("team-settings").open = true;
+    return;
+  }
   view = found.team;
   week = view.week;
   draw();
@@ -152,8 +158,6 @@ async function change(name, ...args) {
 }
 
 // ---------------------------------------------------------------- settings
-let filled = "";
-
 function fillSettings(s) {
   // Only when something was really saved, so typing is never overwritten.
   const now = JSON.stringify(s);
