@@ -214,14 +214,23 @@ function lineStatus(line) {
   );
 }
 
-/** One player's result for one raid: the values, or why there are none. */
+/** One player's result for one raid: the values, or why there are none.
+ * Of someone with DPS logs only it is the spec with the most DPS (picks). */
 function raidCell(p, zone) {
   const here = p.records.filter((r) => r.raid === zone);
+  const pick = here.find((r) => r.key === p.picks[zone]);
+  if (pick) return result(pick);
   const scored = here.filter((r) => r.median !== "–" && r.median !== "No logs");
   if (scored.length === 1) return result(scored[0]);
   if (scored.length > 1) return "Several: see details";
   if (here.some((r) => r.median === "No logs")) return "No logs";
   return here.some((r) => r.character) ? "Linked" : here.length ? "–" : "";
+}
+
+/** The spec that raidCell shows, when the player has more than one. */
+function pickedSpec(p, zone) {
+  const pick = p.records.find((r) => r.key === p.picks[zone]);
+  return pick && new Set(p.records.map((r) => r.spec)).size > 1 ? pick.spec.replace(" (dps)", "") : "";
 }
 
 function parseValue(p, by) {
@@ -266,7 +275,7 @@ function drawParses() {
         shown ? expanded.delete(p.id) : expanded.add(p.id);
         drawParses();
       }, { class: "plain", "aria-expanded": String(shown) }),
-      ...logs.zones.map(([zone]) => raidCell(p, zone)),
+      ...logs.zones.map(([zone]) => el("span", {}, raidCell(p, zone), pickedSpec(p, zone) ? el("small", { class: "muted" }, pickedSpec(p, zone)) : "")),
       [...states].map(([s, n]) => `${n} ${s.toLowerCase()}`).join(" · "),
     ]);
     if (!shown) continue;
