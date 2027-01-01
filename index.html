@@ -274,6 +274,14 @@
 </main>
 
 <main id="attendance" class="page column" hidden>
+  <details class="panel" id="log-search">
+    <summary>Find raid logs</summary>
+    <p class="muted">Looks up the guild's logs on Warcraft Logs and merges those of the same raid. Everyone who was there for a boss kill is counted. This is a check: it changes no attendance.</p>
+    <label class="row">Guild page link or ID <input type="text" id="log-guild"></label>
+    <label class="row">Raid week <select id="log-week"></select></label>
+    <div class="tools"><button id="log-find">Find logs</button></div>
+    <div id="log-found"></div>
+  </details>
   <p class="muted">Exported rosters stand for attendance here. They don't prove that someone was there.</p>
   <p id="attendance-empty" hidden>Nothing is recorded yet. Attendance is recorded when you open Discord export.</p>
   <div id="attendance-body">

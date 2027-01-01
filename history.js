@@ -1,6 +1,6 @@
 // The Attendance page: past weeks as they were exported.
 
-import { call } from "./api.js";
+import { call, run } from "./api.js";
 import { $, el, options, table } from "./ui.js";
 
 let week = null;
@@ -10,6 +10,8 @@ let data = null;
 export async function openPage() {
   data = await call("attendance", week);
   week = data.week;
+  if (!$("log-week").length) $("log-week").replaceChildren(...options(data.logs.weeks, data.logs.weeks[0][0]));
+  if (!$("log-guild").value) $("log-guild").value = data.logs.guild;
   $("attendance-body").hidden = !data.weeks.length;
   $("attendance-empty").hidden = Boolean(data.weeks.length);
   $("attendance-week").replaceChildren(...options(data.weeks, week));
@@ -42,6 +44,17 @@ function draw() {
     ...(e.bench.length ? [el("h3", {}, "Bench for this event"), table(["Player", "Signup"], e.bench)] : []),
   );
 }
+
+$("log-find").onclick = async () => {
+  const found = await run("find_logs", $("log-week").value, $("log-guild").value);
+  if (!found?.raids) return;
+  const when = (ms) => new Date(ms).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("log-found").replaceChildren(
+    el("p", {}, found.message),
+    ...found.raids.flatMap((r) => [el("h3", {}, `${when(r.start)} · ${r.raid}`), ...r.lines.map((line) => el("p", {}, line))]),
+    ...(found.skipped.length ? [el("h3", {}, "Logs left out"), ...found.skipped.map(([title, why]) => el("p", {}, `${title}: ${why}`))] : []),
+  );
+};
 
 $("attendance-week").onchange = (e) => {
   week = e.target.value;
