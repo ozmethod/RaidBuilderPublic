@@ -46,9 +46,9 @@ function draw() {
   );
 }
 
-$("log-find").onclick = async () => {
+async function updateFromLogs(...single) {
   const logWeek = $("log-week").value;
-  const found = await run("find_logs", logWeek, $("log-guild").value);
+  const found = await run("find_logs", logWeek, $("log-guild").value, ...single);
   if (!found?.raids) return;
   const when = (ms) => new Date(ms).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   $("log-found").replaceChildren(
@@ -57,8 +57,12 @@ $("log-find").onclick = async () => {
     ...(found.skipped.length ? [el("h3", {}, "Logs left out"), ...found.skipped.map(([title, why]) => el("p", {}, `${title}: ${why}`))] : []),
   );
   if (found.raids.length) week = logWeek;
+  $("log-single").value = "";
   await openPage();
-};
+}
+
+$("log-find").onclick = () => updateFromLogs();
+$("log-import").onclick = () => updateFromLogs($("log-single").value);
 $("log-undo").onclick = async () => {
   if (!(await run("undo_logs", $("log-week").value))) return;
   $("log-found").replaceChildren();
