@@ -8,7 +8,8 @@ let raid = 0;
 
 export async function openPage() {
   data = await call("schedule");
-  raid = Math.min(raid, Math.max(0, (data?.raids.length || 0) - 1));
+  const entries = (data?.raids.length || 0) + (data?.forgot ? 1 : 0);
+  raid = Math.min(raid, Math.max(0, entries - 1));
   $("roster-tabs").hidden = !data;
   $("roster-empty").hidden = Boolean(data);
   // The export records attendance, so it only ever opens when someone clicks it.
@@ -47,6 +48,12 @@ function seat(m) {
 }
 
 function drawRaids() {
+  const { forgot } = data;
+  const last = data.raids.length; // the entry below the raids
+  const open = (i) => () => {
+    raid = i;
+    drawRaids();
+  };
   $("raid-list").replaceChildren(
     ...data.raids.map((r, i) =>
       el(
@@ -54,16 +61,23 @@ function drawRaids() {
         {
           type: "button",
           class: (i === raid ? "on " : "") + (r.cancelled ? "off" : ""),
-          onclick: () => {
-            raid = i;
-            drawRaids();
-          },
+          onclick: open(i),
         },
         el("span", {}, el("small", {}, r.night), r.name + (r.parse ? " ★ Parse Night" : "")),
         el("b", {}, r.incomplete ? `Incomplete ${r.filled}/${r.size}` : r.cancelled ? "Not running" : `${r.filled}/${r.size}`),
       ),
     ),
+    ...(forgot
+      ? [el("button", { type: "button", id: "forgot", class: raid === last ? "on" : "", onclick: open(last) }, el("span", {}, forgot.title), el("b", {}, String(forgot.people.length)))]
+      : []),
   );
+  if (forgot && raid === last) {
+    return $("raid-detail").replaceChildren(
+      el("h2", {}, forgot.title),
+      el("p", {}, forgot.note),
+      ...(forgot.people.length ? [table(["Player", "Class", "Weeks raided", "Last raid"], forgot.people)] : []),
+    );
+  }
   const r = data.raids[raid];
   if (!r) return $("raid-detail").replaceChildren(el("p", {}, "No raids could be scheduled."));
   const covered = (e) => el("span", { class: e.covered ? "up" : "down" }, e.covered ? "Yes" : "No");
