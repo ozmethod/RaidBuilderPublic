@@ -14,6 +14,7 @@ export async function openPage() {
   if (!$("log-guild").value) $("log-guild").value = data.logs.guild;
   $("attendance-body").hidden = !data.weeks.length;
   $("attendance-empty").hidden = Boolean(data.weeks.length);
+  $("attendance-summary").textContent = data.summary;
   $("attendance-week").replaceChildren(...options(data.weeks, week));
   entry = Math.min(entry, Math.max(0, data.entries.length - 1));
   draw();
@@ -32,7 +33,7 @@ function draw() {
       entry = i;
       draw();
     };
-    list.push(el("button", { type: "button", class: i === entry ? "on" : "", onclick: pick }, el("span", {}, e.title), el("small", {}, String(e.people.length))));
+    list.push(el("button", { type: "button", class: i === entry ? "on" : "", onclick: pick }, el("span", {}, e.title), el("small", {}, e.count ?? String(e.people.length))));
   });
   $("attendance-list").replaceChildren(...list);
   const e = data.entries[entry];
