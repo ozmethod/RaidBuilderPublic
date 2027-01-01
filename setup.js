@@ -43,7 +43,7 @@ function drawOnce(o, setup) {
   if (code) $("code-link").href = code;
   drawn = true;
   $("parse-target").append(...options(o.parse_targets));
-  $("parse-night").append(...options([["any", "First night it runs"], ["best", "Best night (strongest raid)"], ...o.days]));
+  $("parse-night").append(...options([["best", "Best night (strongest raid)"], ["any", "First night it runs"], ...o.days]));
   $("extra-raids").append(
     ...o.core_raids.map(([type, name]) =>
       button(`1 additional ${name}`, () => run("calculate", type), {
