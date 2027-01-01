@@ -276,13 +276,13 @@
 <main id="attendance" class="page column" hidden>
   <details class="panel" id="log-search">
     <summary>Attendance from raid logs</summary>
-    <p class="muted">Looks up the guild's logs on Warcraft Logs and merges those of the same raid. Everyone who was there for a boss kill is counted. Nothing changes until you click Approve attendance.</p>
+    <p class="muted">Looks up the guild's logs on Warcraft Logs and merges those of the same raid. Everyone who was there for a boss kill attended. A raid found there replaces its exported roster; a raid without a log keeps it.</p>
     <label class="row">Guild page link or ID <input type="text" id="log-guild"></label>
     <label class="row">Raid week <select id="log-week"></select></label>
-    <div class="tools"><button id="log-find">Find logs</button><button id="log-undo">Undo approval</button></div>
+    <div class="tools"><button id="log-find">Update from logs</button><button id="log-undo">Undo for this week</button></div>
     <div id="log-found"></div>
   </details>
-  <p class="muted">Exported rosters are presumed attendance, until you approve it from the raid logs.</p>
+  <p class="muted">Exported rosters are presumed attendance, until you update it from the raid logs.</p>
   <p id="attendance-empty" hidden>Nothing is recorded yet. Attendance is recorded when you open Discord export.</p>
   <div id="attendance-body">
     <div class="tools"><label class="row">Week <select id="attendance-week"></select></label></div>
