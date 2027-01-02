@@ -20,6 +20,7 @@ const showing = () => state && !$("editor").hidden;
 async function act(action, args = {}, declined = "Nothing changed.") {
   if (busy) return false;
   busy = true;
+  document.body.ariaBusy = "true";
   const approvals = [];
   try {
     for (;;) {
@@ -47,6 +48,7 @@ async function act(action, args = {}, declined = "Nothing changed.") {
   } finally {
     busy = false;
     draw();
+    document.body.ariaBusy = null;
   }
 }
 
@@ -119,7 +121,8 @@ function drawRaid(raid, night) {
   const node = el(
     "section",
     { class: `raid${count}${raid.incomplete ? " incomplete" : ""}` },
-    el("h3", {}, el("span", { title: name }, el("em", {}, raid.incomplete ? `Incomplete · ${raid.day}` : raid.day), ` · ${raid.title}${raid.parse ? " ★" : ""}`), el("b", {}, `${raid.filled}/${raid.size}`)),
+    el("h3", {}, el("span", { class: "long", title: name }, el("em", {}, raid.incomplete ? `Incomplete · ${raid.day}` : raid.day), ` · ${raid.title}${raid.parse ? " ★" : ""}`),
+      el("span", { class: "short", title: name }, el("em", {}, raid.short[0]), ` · ${raid.short[1]}${raid.parse ? " ★" : ""}`), el("b", {}, `${raid.filled}/${raid.size}`)),
     el("div", { class: "parties" }, ...parties),
   );
   node.dataset.raid = raid.id;
@@ -127,15 +130,19 @@ function drawRaid(raid, night) {
   return node;
 }
 
+/** The raid's letter: in its color for a raid they are in, white for one they could join. */
+const badge = ([type, letter, group, state]) => el("i", { class: `badge is-${state} raid-${type}` }, letter, ...(group ? [el("small", {}, group)] : []));
+
 /** One list for all nights: who could still take a raid, and what they can do each night. */
 function drawBench({ key, title, nights, players }) {
   const rows = players.map((p) =>
-    el("tr", {}, el("td", {}, card(p, key)), ...p.cells.map(([kind, text]) => el("td", { class: `is-${kind}` }, text))),
+    el("tr", {}, el("td", {}, card(p, key)), ...p.cells.map(([kind, text, badges]) => el("td", { title: text }, ...badges.map(badge), kind === "absent" ? "✕" : ""))),
   );
   const bench = $("bench");
   const top = bench.scrollTop;
   bench.dataset.party = key;
   $("bench-title").textContent = title;
+  $("editor").style.setProperty("--bench", `${180 + nights.length * 38}px`);
   $("editor").classList.toggle("no-bench", $("hide-bench").checked);
   bench.replaceChildren(
     rows.length
