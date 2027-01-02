@@ -346,14 +346,18 @@ async function review(answer) {
     draw();
   };
   const note = el("p", { class: "muted", role: "status" });
+  // Players who already have their character only add to the list: shown when asked for.
+  const linked = el("input", { type: "checkbox", id: "show-linked", onchange: () => draw() });
+  const count = el("span");
   const draw = () => {
-    const rows = links.rows.map((r) => {
-      const choose = el("select", { "aria-label": `Character for ${r.name}` }, ...options([["", "No link"], ...r.options.map(([id, name]) => [String(id), `${name} (${id})`])], r.proposed ? String(r.proposed) : ""));
+    count.textContent = `Show linked players (${links.rows.filter((r) => r.linked).length})`;
+    const rows = links.rows.filter((r) => linked.checked || !r.linked).map((r) => {
+      const choose = el("select", { "aria-label": `Character for ${r.name}` }, ...options([["", r.current.length ? "Keep current link" : "No link"], ...r.options.map(([id, name]) => [String(id), `${name} (${id})`])], r.proposed ? String(r.proposed) : ""));
       choose.onchange = () => (choose.value ? update("assign_link", r.row, Number(choose.value)) : update("clear_link", r.row));
       return [r.name, title(r.cls), r.raids.join(", "), r.current.join(", ") || "–", choose, r.reason];
     });
     place.replaceChildren(
-      table(["Signed up as", "Class", "Raids", "Linked ID", "Character", "Why"], rows),
+      rows.length ? table(["Signed up as", "Class", "Raids", "Linked ID", "Character", "Why"], rows) : el("p", {}, "Every signed-up player already has a character."),
       ...(links.waiting.length ? [el("h3", {}, "Without a player"), el("p", {}, links.waiting.join(", ")), el("p", { class: "muted" }, "Kept for later when you save.")] : []),
     );
   };
@@ -361,7 +365,7 @@ async function review(answer) {
   const suggest = button("Suggest the rest by class", () => update("suggest_links"));
   const save = await dialog(
     "Who do these characters belong to?",
-    [el("p", { class: "muted" }, `${links.title} · ${links.count} characters`), place, note, suggest],
+    [el("p", { class: "muted" }, `${links.title} · ${links.count} characters`), el("label", { class: "tick" }, linked, count), place, note, suggest],
     { choices: [{ label: "Save links", value: true, primary: true }] },
     { wide: true },
   );
