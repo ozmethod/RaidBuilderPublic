@@ -80,11 +80,11 @@ function drawRaids() {
         "button",
         {
           type: "button",
-          class: (i === raid ? "on " : "") + (r.cancelled ? "off" : ""),
+          class: (i === raid ? "on " : "") + (r.incomplete ? "off" : ""),
           onclick: open(i),
         },
         el("span", {}, el("small", {}, r.night), r.name + (r.parse ? " ★ Parse Night" : "")),
-        el("b", {}, r.incomplete ? `Incomplete ${r.filled}/${r.size}` : r.cancelled ? "Not running" : `${r.filled}/${r.size}`),
+        el("b", {}, (r.incomplete ? "Incomplete " : "") + `${r.filled}/${r.size}`),
       ),
     ),
     el("button", { type: "button", id: "unrostered", class: raid === last ? "on" : "", onclick: open(last) }, el("span", {}, unrostered.title), el("b", {}, String(unrostered.count))),
@@ -98,7 +98,7 @@ function drawRaids() {
     ...r.lines.map((line) => el("p", {}, line)),
     el(
       "div",
-      { class: "groups" },
+      { class: `groups${r.groups.length === 4 ? " four" : ""}` },
       ...r.groups.map((g) =>
         el(
           "div",

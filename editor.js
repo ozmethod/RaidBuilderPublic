@@ -224,7 +224,7 @@ function draw() {
     ),
   );
   $("log").replaceChildren(...(log.length ? log : [el("li", { class: "muted" }, "No score changes yet.")]));
-  $("log").scrollTop = $("log").scrollHeight;
+  $("log").scrollTop = 0;
   drawSelected();
 }
 
