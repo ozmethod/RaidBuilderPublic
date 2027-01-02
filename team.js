@@ -164,21 +164,29 @@ async function change(name, ...args) {
 // ---------------------------------------------------------------- settings
 const shown = {}; // what the page itself last put in each box
 
-/** Show these settings, without touching a box that someone typed in, unless `all` is set. */
+/** Show the saved settings, without touching a box that someone typed in.
+ *
+ * With `all` they are a team code's: they fill every box and count as typed, so that saved
+ * settings that were still loading don't replace them. */
 function fillSettings(s, all = false) {
   // Only when something was really saved, so typing is never overwritten.
   const now = JSON.stringify(s);
-  if (now === filled) return;
-  filled = now;
+  if (!all) {
+    if (now === filled) return;
+    filled = now;
+  }
   for (const key of ["name", "folder", "repo", "branch"]) {
     const box = $(`team-${key}`);
     if (all || box.value === (shown[key] ?? "")) box.value = s[key];
-    shown[key] = s[key];
+    if (!all) shown[key] = s[key];
   }
   if (all) $("team-token").value = "";
   $("team-token").placeholder = s.has_token ? "Saved. Leave empty to keep it" : "";
   const kept = api.online ? "github" : s.backend; // a page on the web cannot open folders
-  for (const radio of document.querySelectorAll('[name="team-backend"]')) radio.checked = radio.value === kept;
+  if (all || !shown.backend || backend() === shown.backend) {
+    for (const radio of document.querySelectorAll('[name="team-backend"]')) radio.checked = radio.value === kept;
+  }
+  if (!all) shown.backend = kept;
   showBackend();
 }
 
