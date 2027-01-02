@@ -227,24 +227,20 @@
   <div data-part="profiles" class="split">
     <div><input id="profile-search" type="search" placeholder="Search name, “raid lead”, “low priority”" aria-label="Search profiles"><div id="profile-list" class="list"></div></div>
     <section id="profile-form" class="panel" hidden>
-      <h2 id="p-name"></h2><p id="p-id" class="muted"></p>
-      <label class="row">Preferred label <input id="p-label" type="text" maxlength="60"></label>
-      <label class="check"><input type="checkbox" id="p-lead"> Raid lead</label><p id="p-lead-why" class="muted"></p>
-      <label class="check"><input type="checkbox" id="p-flex-tank"> Flex tank</label>
-      <label class="check"><input type="checkbox" id="p-flex-healer"> Flex healer</label>
-      <p class="muted">Can switch to tank or healer during a raid. The minimum of each for a raid is in Settings.</p>
-      <label class="check"><input type="checkbox" id="p-low"> Low roster priority</label>
-      <p class="muted">Takes away their first-raid, both-raid and rotation bonuses. They can still be rostered.</p>
-      <label for="p-notes">Notes <span class="local-only">(only on this computer)</span><span class="online-only">(your team sees them)</span></label><textarea id="p-notes" rows="3"></textarea>
-      <h3>Confirmed offspecs</h3>
-      <ul id="offspecs"></ul>
-      <div class="tools">
-        <select id="off-class" aria-label="Class"></select>
-        <select id="off-role" aria-label="Role"><option value="tank">Tank</option><option value="healer">Healer</option><option value="dps" selected>DPS</option></select>
-        <select id="off-spec" aria-label="Spec"></select><button id="off-add">Add offspec</button>
+      <div class="who">
+        <h2 id="p-name"></h2><button id="p-discord" class="small">Discord</button>
+        <label>Preferred label <input id="p-label" type="text" maxlength="60"></label>
       </div>
-      <h3>Seen in signups</h3><pre id="p-observed"></pre>
-      <h3>Warcraft Logs parses</h3><pre id="p-parses"></pre>
+      <div class="ticks">
+        <label class="check"><input type="checkbox" id="p-lead"> Raid lead <span id="p-lead-why" class="muted"></span></label>
+        <label class="check"><input type="checkbox" id="p-low"> Low roster priority <span class="muted">No first-raid, both-raid or rotation bonuses. Can still be rostered.</span></label>
+      </div>
+      <h3>Characters</h3>
+      <div id="p-characters"></div>
+      <p class="muted">A signup always decides what they play. These say what else they can play when a raid needs it. A flex player can also switch during the raid.</p>
+      <label for="p-notes">Notes <span class="muted"><span class="local-only">(only on this computer)</span><span class="online-only">(your team sees them)</span></span></label><textarea id="p-notes" rows="3"></textarea>
+      <details><summary id="p-observed-title"></summary><ul id="p-observed"></ul></details>
+      <details><summary id="p-parses-title"></summary><ul id="p-parses"></ul></details>
       <button id="profile-save" class="primary">Save profile</button>
     </section>
   </div>
@@ -306,7 +302,7 @@
     <h2>Signups</h2>
     <label class="check"><input type="checkbox" data-setup="tentative"> Include tentative signups</label>
     <label class="check"><input type="checkbox" data-setup="cross_role"> Allow demonstrated tank / healer roles when necessary</label>
-    <label class="check"><input type="checkbox" data-setup="use_profiles"> Use confirmed offspecs and tank / healer parses</label>
+    <label class="check"><input type="checkbox" data-setup="use_profiles"> Use saved specs and tank / healer parses</label>
     <h2>Building</h2>
     <label class="row">Longest time per pass (minutes) <input type="text" inputmode="decimal" data-setup="minutes"></label>
     <label class="check"><input type="checkbox" data-setup="adaptive"> Stop early when it no longer gets better</label>

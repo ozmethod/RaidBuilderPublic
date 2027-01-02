@@ -167,7 +167,9 @@ function drawBench({ key, title, nights, filters, players: everyone }) {
   const top = bench.scrollTop;
   bench.dataset.party = key;
   $("bench-title").textContent = players.length < everyone.length ? `Bench · ${players.length} of ${everyone.length} shown` : title;
-  $("editor").style.setProperty("--bench", `${180 + nights.length * 38}px`);
+  // As wide as the days need: a day with Hyjal and Onyxia has two badges side by side.
+  const most = days.map((_, i) => Math.max(1, ...everyone.map((p) => p.cells[i][2].length))).filter(shownDay);
+  $("editor").style.setProperty("--days", `${most.reduce((sum, n) => sum + n * 26 + 14, 0)}px`);
   $("editor").classList.toggle("no-bench", $("hide-bench").checked);
   bench.replaceChildren(
     rows.length

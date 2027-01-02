@@ -1,7 +1,7 @@
 // The Players page: profiles, relationships and Warcraft Logs parses.
 
-import { api, call, run } from "./api.js";
-import { $, askText, button, dialog, el, localDay, options, paragraph, status, table, title } from "./ui.js";
+import { call, run } from "./api.js";
+import { $, askText, button, dialog, el, icon, localDay, options, paragraph, status, table, title } from "./ui.js";
 
 let part = "profiles";
 
@@ -25,10 +25,10 @@ for (const b of document.querySelectorAll("#player-tabs button")) {
 // ---------------------------------------------------------------- profiles
 let people = [];
 let open = null; // the profile being edited
-let confirmed = {};
+let chosen = {}; // {class: {main, off, flex}}
 let before = "";
 
-const fields = () => JSON.stringify([$("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked, $("p-flex-tank").checked, $("p-flex-healer").checked]);
+const fields = () => JSON.stringify([$("p-label").value, $("p-notes").value, chosen, $("p-low").checked, $("p-lead").checked]);
 
 /** Ask before edits to a profile are lost. */
 export async function mayLeave() {
@@ -67,60 +67,54 @@ function drawPeople() {
 
 export async function openProfile(id) {
   open = await call("profile", id);
-  confirmed = structuredClone(open.confirmed);
+  chosen = Object.fromEntries(open.characters.map(({ cls, main, off, flex }) => [cls, { main, off, flex }]));
   $("profile-form").hidden = false;
   $("p-name").textContent = open.name;
-  $("p-id").textContent = `Discord ID ${open.id}`;
+  $("p-discord").title = `Discord ID ${open.id}. Click to copy it.`;
   $("p-label").value = open.label;
   $("p-notes").value = open.notes;
   $("p-low").checked = open.low_priority;
   $("p-lead").checked = open.raid_lead;
-  $("p-flex-tank").checked = open.flex_tank;
-  $("p-flex-healer").checked = open.flex_healer;
   $("p-lead-why").textContent = open.lead_reason
-    ? `Ticked automatically: ${open.lead_reason}. Untick and save if that is wrong; it stays off.`
-    : "The schedule tries hard to put a raid lead in every raid.";
-  $("p-observed").textContent = [`Names: ${open.aliases.join(", ")}`, ...open.observed].join("\n");
-  $("p-parses").textContent = open.parses.map(([text, time]) => `${text} (${time ? localDay(time) : "not refreshed"})`).join("\n") || "No linked parses.";
-  $("off-class").replaceChildren(...options(open.classes.map((c) => [c, title(c)])));
-  offOptions();
-  drawOffspecs();
+    ? `Ticked automatically: ${open.lead_reason}. Untick if that is wrong; it stays off.`
+    : "The schedule tries to put one in every raid.";
+  const items = (rows, none) => (rows.length ? rows : [none]).map((text) => el("li", rows.length ? {} : { class: "muted" }, text));
+  $("p-observed-title").textContent = `Seen in signups (${open.observed.length})`;
+  $("p-observed").replaceChildren(...items([...open.observed, `Names: ${open.aliases.join(", ")}`], ""));
+  $("p-parses-title").textContent = `Warcraft Logs parses (${open.parses.length})`;
+  $("p-parses").replaceChildren(...items(open.parses.map(([text, time]) => `${text} (${time ? localDay(time) : "not refreshed"})`), "No linked parses."));
+  drawCharacters();
   before = fields();
   drawPeople();
 }
 
-function offOptions() {
-  const specs = api.overview.specs[$("off-role").value]?.[$("off-class").value] || [];
-  $("off-spec").replaceChildren(...options(specs.map((s) => [s, title(s)])));
-  $("off-add").disabled = !specs.length;
-}
-
-function drawOffspecs() {
-  const rows = Object.entries(confirmed).flatMap(([cls, roles]) =>
-    Object.entries(roles).map(([role, spec]) =>
-      el(
-        "li",
-        {},
-        `${title(cls)} / ${title(spec)} (${role})`,
-        button("Remove", () => {
-          delete confirmed[cls][role];
-          if (!Object.keys(confirmed[cls]).length) delete confirmed[cls];
-          drawOffspecs();
-        }, { class: "small" }),
-      ),
-    ),
-  );
-  $("offspecs").replaceChildren(...(rows.length ? rows : [el("li", { class: "muted" }, "None.")]));
+/** One line for each class they have raided with. */
+function drawCharacters() {
+  const rows = open.characters.map(({ cls, name, icon: picture, mains, offs, flexes }) => {
+    const mine = chosen[cls];
+    const menu = (label, entries, value, change) => el("select", { "aria-label": `${label}, ${title(cls)}`, onchange: (e) => change(e.target.value) }, ...options(entries, value));
+    const who = el("span", { class: `who-plays ${cls}`, title: title(cls) }, icon(picture), el("b", {}, name), el("small", { class: "muted" }, title(cls)));
+    return [
+      who,
+      menu("Preferred spec", mains, mine.main, (v) => (mine.main = v)),
+      menu("Offspec", offs, mine.off, (v) => (mine.off = v)),
+      flexes.length ? menu("Treat as flex", flexes, mine.flex.join("+"), (v) => (mine.flex = v ? v.split("+") : [])) : el("span", { class: "muted" }, "–"),
+    ];
+  });
+  $("p-characters").replaceChildren(rows.length ? table(["Character", "Preferred spec", "Offspec", "Treat as flex"], rows) : el("p", { class: "muted" }, "None seen yet."));
 }
 
 $("profile-search").oninput = drawPeople;
-$("off-class").onchange = $("off-role").onchange = offOptions;
-$("off-add").onclick = () => {
-  (confirmed[$("off-class").value] ||= {})[$("off-role").value] = $("off-spec").value;
-  drawOffspecs();
+$("p-discord").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(open.id);
+    status(`Discord ID ${open.id} copied.`);
+  } catch {
+    status(`Discord ID: ${open.id}`); // no access to the clipboard
+  }
 };
 $("profile-save").onclick = async () => {
-  const saved = await run("save_profile", open.id, $("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked, $("p-flex-tank").checked, $("p-flex-healer").checked);
+  const saved = await run("save_profile", open.id, $("p-label").value, $("p-notes").value, chosen, $("p-low").checked, $("p-lead").checked);
   if (saved) await loadProfiles();
 };
 
