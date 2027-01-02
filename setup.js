@@ -166,18 +166,24 @@ async function findRaids() {
   if (!found.found.length) return tell("Find Raid Week", "Raid-Helper has no events for this server in that week.");
   const rows = found.found.map((e) => {
     const box = el("input", { type: "checkbox", value: e.id, checked: e.suggested });
-    const about = [e.channel && `#${e.channel}`, `${e.signups} signups`, e.problem].filter(Boolean).join(" · ");
+    const about = [e.channel && `#${e.channel}`, `${e.signups} signups`, e.rostered && "has a roster", e.problem].filter(Boolean).join(" · ");
     return el("label", { class: "tick" }, box, el("span", {}, `${e.date} · ${e.raid} · ${e.title}`, el("small", { class: "muted" }, about)));
   });
   const list = el("div", {}, ...rows);
-  const choice = await dialog("Use these events?", list, {
+  const ticked = () => found.found.filter((e, i) => rows[i].querySelector("input").checked);
+  const asked = dialog("Use these events?", list, {
     choices: [
       { label: "Use them and load their rosters", value: "rosters" },
       { label: "Use ticked events", value: "events", primary: true },
     ],
   });
+  // Loading rosters is only offered when a ticked event has one in Raid-Helper.
+  const rosters = $("dialog").querySelector(".choices button:nth-last-child(2)");
+  list.onchange = () => (rosters.hidden = !ticked().some((e) => e.rostered));
+  list.onchange();
+  const choice = await asked;
   if (!choice) return;
-  const ids = rows.map((row) => row.querySelector("input")).filter((i) => i.checked).map((i) => i.value);
+  const ids = ticked().map((e) => e.id);
   if ((await run("use_found", ids)) && choice === "rosters") await run("load_comps");
 }
 
