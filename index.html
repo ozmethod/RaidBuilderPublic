@@ -11,6 +11,7 @@
 </head>
 <body>
 <svg hidden>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7.500a5 5 0 0 1 10 0V10h1.500v11h-13V10zm2.500 0h5V7.500a2.500 2.500 0 0 0-5 0z"/></symbol>
   <symbol id="i-tank" viewBox="0 0 24 24"><path d="M12 2.5 20 5v7c0 5-3.4 8-8 9.5C7.400 20 4 17 4 12V5z"/></symbol>
   <symbol id="i-healer" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
   <symbol id="i-melee" viewBox="0 0 24 24"><path d="M4 3l10.500 10.500-2 2L3 5zM20 3l1 2-9.500 10.500-2-2zM5 14l5 5-1.500 1.500-1.500-1.500L4.500 21 3 19.500 5.500 17 3.500 15.500zM19 14l1.500 1.500-2 1.500 2.500 2.500-1.500 1.500-2.500-2-1.500 1.500L14 19z"/></symbol>
@@ -60,10 +61,14 @@
       <button id="build" class="primary">Build raid schedule</button>
       <button id="reset-week">Reset raid week</button>
     </div>
+    <p id="locks" hidden><span></span> <button id="unlock-all" class="small">Unlock all</button></p>
     <label class="check"><input type="checkbox" data-setup="bench_rotation"> Use bench rotation</label>
     <p class="muted">Signups are only read. Nothing is changed in Raid-Helper or Discord.</p>
   </section>
   <section class="panel">
+    <h2>Maximum raids this week</h2>
+    <div id="limits"></div>
+    <p class="muted">Empty means no limit. Once that many are full, no incomplete ones are shown.</p>
     <h2>Onyxia</h2>
     <label class="check"><input type="checkbox" data-setup="splits"> Splits</label>
     <label class="row"># of raiders per split <input id="raiders" type="text" inputmode="numeric" data-setup="raiders"></label>
@@ -343,36 +348,47 @@
   <section id="work">
     <div class="checks">
       <label><input type="checkbox" id="hide-bench"> Hide bench</label>
-      <label><input type="checkbox" id="empty-nights"> Show nights without raids</label>
       <label><input type="checkbox" id="incomplete"> Show incomplete raids</label>
     </div>
     <div class="checks" id="types"><span class="muted">Show</span></div>
     <div id="board"></div>
+  </section>
+  <section id="bench-pane">
+    <h2 id="bench-title"></h2>
+    <div id="bench"></div>
   </section>
   <aside>
     <div class="score">
       <h2>Draft score</h2>
       <output id="score"></output>
       <p id="change" class="muted"></p>
-      <h3>Expected boss DPS (DPS with logs)</h3>
+    </div>
+    <div>
+      <h2>Expected boss DPS</h2>
       <ul id="boss-dps" class="muted"></ul>
+    </div>
+    <div>
+      <h2>Selected player</h2>
+      <div id="selected"><p class="muted">Select a player.</p></div>
+    </div>
+    <div>
+      <h2>Roster warnings</h2>
+      <ul id="warnings"></ul>
+    </div>
+    <div>
+      <h2>Score changes</h2>
+      <ol id="log"></ol>
     </div>
     <div class="buttons">
       <button id="undo" disabled>Undo</button>
       <button id="reset" disabled>Reset</button>
+      <span class="buttons app-only">
+        <button id="discard">Discard</button>
+        <button id="save-copy">Save as file</button>
+        <button id="propose">Save proposal…</button>
+        <button id="apply" class="primary">Apply to schedule</button>
+      </span>
     </div>
-    <div class="buttons app-only">
-      <button id="apply" class="primary">Apply to schedule</button>
-      <button id="propose">Save proposal…</button>
-      <button id="save-copy">Save as file</button>
-      <button id="discard">Discard</button>
-    </div>
-    <h2>Selected player</h2>
-    <div id="selected"><p class="muted">Select a player.</p></div>
-    <h2>Roster warnings</h2>
-    <ul id="warnings"></ul>
-    <h2>Score changes</h2>
-    <ol id="log"></ol>
   </aside>
 </div>
 <p id="status" role="status"></p>

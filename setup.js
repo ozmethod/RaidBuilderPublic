@@ -11,8 +11,8 @@ export function drawSetup() {
   if (!drawn) drawOnce(o, setup);
   for (const box of document.querySelectorAll("[data-setup]")) {
     if (box === document.activeElement) continue;
-    const { weight, minimum, role } = box.dataset;
-    const value = weight ? setup.weights[weight] : minimum ? setup.minimums[minimum][role] : setup[box.dataset.setup];
+    const { weight, minimum, role, limit } = box.dataset;
+    const value = limit ? setup.limits[limit] : weight ? setup.weights[weight] : minimum ? setup.minimums[minimum][role] : setup[box.dataset.setup];
     if (box.type === "checkbox") box.checked = value;
     else box.value = value;
   }
@@ -33,6 +33,8 @@ export function drawSetup() {
         )
       : el("p", { class: "muted" }, "No PUGs added."),
   );
+  $("locks").hidden = !o.locks;
+  $("locks").firstElementChild.textContent = `${o.locks}. They stay when you build again.`;
   for (const b of $("extra-raids").children) b.disabled = Boolean(o.why_not_calculate);
   $("extra-note").textContent = o.why_not_calculate ? `1 additional: ${o.why_not_calculate}` : "";
 }
@@ -60,6 +62,13 @@ function drawOnce(o, setup) {
       return el("label", { class: "row" }, label, box);
     }),
   );
+  $("limits").append(
+    ...o.raids.map(([type, name]) => {
+      const box = el("input", { type: "text", inputmode: "numeric", maxlength: 2 });
+      Object.assign(box.dataset, { setup: "limits", limit: type });
+      return el("label", { class: "row" }, name, box);
+    }),
+  );
   const support = (key, role, label) => {
     const box = el("input", { type: "text", inputmode: "numeric", "aria-label": `${label}: minimum ${role}` });
     Object.assign(box.dataset, { setup: "minimums", minimum: key, role });
@@ -78,6 +87,8 @@ function drawOnce(o, setup) {
         const minimums = {};
         for (const b of document.querySelectorAll("[data-minimum]")) (minimums[b.dataset.minimum] ||= {})[b.dataset.role] = b.value.trim();
         setSetup("minimums", minimums);
+      } else if (box.dataset.limit) {
+        setSetup("limits", Object.fromEntries([...document.querySelectorAll("[data-limit]")].map((b) => [b.dataset.limit, b.value.trim()])));
       } else if (box.dataset.weight) {
         const weights = [...document.querySelectorAll("[data-weight]")].map((b) => [b.dataset.weight, b.value.trim()]);
         setSetup("weights", Object.fromEntries(weights));
@@ -85,6 +96,8 @@ function drawOnce(o, setup) {
     });
   }
 }
+
+$("unlock-all").onclick = () => run("unlock_all");
 
 async function clearEvents() {
   $("events").value = "";

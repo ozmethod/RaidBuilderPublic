@@ -8,7 +8,7 @@ let raid = 0;
 
 export async function openPage() {
   data = await call("schedule");
-  const entries = (data?.raids.length || 0) + (data?.forgot ? 1 : 0);
+  const entries = (data?.raids.length || 0) + 1;
   raid = Math.min(raid, Math.max(0, entries - 1));
   $("roster-tabs").hidden = !data;
   $("roster-empty").hidden = Boolean(data);
@@ -47,8 +47,28 @@ function seat(m) {
   );
 }
 
+async function drawUnrostered() {
+  const shown = data;
+  const title = el("h2", {}, data.unrostered.title);
+  if (!data.sections) {
+    $("raid-detail").replaceChildren(title, el("p", {}, "Working out who and why…"));
+    try {
+      shown.sections = await call("unrostered");
+    } catch (e) {
+      return $("raid-detail").replaceChildren(title, el("p", {}, e.message));
+    }
+    if (shown !== data || raid !== data.raids.length) return;
+  }
+  const part = ({ title, note, people }) => [
+    el("h3", {}, `${title} (${people.length})`),
+    ...(note ? [el("p", {}, note)] : []),
+    ...(people.length ? [table(["Player", "Class", "Why"], people.map((p) => [p.name, p.cls, p.why]))] : []),
+  ];
+  $("raid-detail").replaceChildren(title, ...data.sections.flatMap(part));
+}
+
 function drawRaids() {
-  const { forgot } = data;
+  const { unrostered } = data;
   const last = data.raids.length; // the entry below the raids
   const open = (i) => () => {
     raid = i;
@@ -67,17 +87,9 @@ function drawRaids() {
         el("b", {}, r.incomplete ? `Incomplete ${r.filled}/${r.size}` : r.cancelled ? "Not running" : `${r.filled}/${r.size}`),
       ),
     ),
-    ...(forgot
-      ? [el("button", { type: "button", id: "forgot", class: raid === last ? "on" : "", onclick: open(last) }, el("span", {}, forgot.title), el("b", {}, String(forgot.people.length)))]
-      : []),
+    el("button", { type: "button", id: "unrostered", class: raid === last ? "on" : "", onclick: open(last) }, el("span", {}, unrostered.title), el("b", {}, String(unrostered.count))),
   );
-  if (forgot && raid === last) {
-    return $("raid-detail").replaceChildren(
-      el("h2", {}, forgot.title),
-      el("p", {}, forgot.note),
-      ...(forgot.people.length ? [table(["Player", "Class", "Weeks raided", "Last raid"], forgot.people)] : []),
-    );
-  }
+  if (raid === last) return drawUnrostered();
   const r = data.raids[raid];
   if (!r) return $("raid-detail").replaceChildren(el("p", {}, "No raids could be scheduled."));
   const covered = (e) => el("span", { class: e.covered ? "up" : "down" }, e.covered ? "Yes" : "No");

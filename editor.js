@@ -6,7 +6,7 @@ import { $, ROLE, ask, closeMenu, dialog, el, icon, openMenu, paragraph, signed,
 
 const HINT = matchMedia("(pointer: coarse)").matches
   ? "Hold a player to pick them up. Hold and let go for more choices."
-  : "Drag onto a player to swap, or an open seat to move. Right-click a player or raid for more.";
+  : "Drag onto a player to swap, or an open seat to move. Drag onto the bench to take someone out. Right-click for more.";
 
 let state = null; // what the roster code last described
 let selected = null; // {id, party}
@@ -96,6 +96,7 @@ function card(player, party) {
     icon(player.icon),
     el("b", {}, name),
     el("span", {}, `${ROLE[player.role] || player.role} · ${player.spec}`),
+    ...(player.locked ? [el("i", { class: "lock", title: "Locked: the next build keeps this spot" }, icon("lock"))] : []),
   );
   if (/^[a-z]+$/.test(player.cls)) node.classList.add(player.cls);
   node.dataset.id = player.id;
@@ -125,24 +126,22 @@ function drawRaid(raid, night) {
   return node;
 }
 
-function drawBench(bench) {
-  const title = `Bench · ${bench.available} available${bench.locked ? ` · ${bench.locked} locked` : ""}`;
-  const groups = bench.groups.map((g) =>
-    el(
-      "div",
-      { class: `group${g.locked ? " locked" : ""}` },
-      el("h4", {}, `${g.label} · ${g.players.length}`),
-      el("div", { class: "cards" }, ...g.players.map((p) => card(p, bench.key))),
-    ),
+/** One list for all nights: who could still take a raid, and what they can do each night. */
+function drawBench({ key, title, nights, players }) {
+  const rows = players.map((p) =>
+    el("tr", {}, el("td", {}, card(p, key)), ...p.cells.map(([kind, text]) => el("td", { class: `is-${kind}` }, text))),
   );
-  const node = el(
-    "section",
-    { class: "bench" },
-    el("h3", {}, title),
-    groups.length ? el("div", { class: "groups" }, ...groups) : el("div", { class: "drop" }, "Drop player here"),
+  const bench = $("bench");
+  const top = bench.scrollTop;
+  bench.dataset.party = key;
+  $("bench-title").textContent = title;
+  $("editor").classList.toggle("no-bench", $("hide-bench").checked);
+  bench.replaceChildren(
+    rows.length
+      ? el("table", {}, el("thead", {}, el("tr", {}, ...["Player", ...nights].map((n) => el("th", {}, n)))), el("tbody", {}, ...rows))
+      : el("p", { class: "muted empty" }, "Nobody is waiting for a raid. Drop a player here to take them out of theirs."),
   );
-  node.dataset.party = bench.key;
-  return node;
+  bench.scrollTop = top;
 }
 
 function draw() {
@@ -150,7 +149,7 @@ function draw() {
   const board = $("board");
   const focused = document.activeElement?.closest?.(".card")?.dataset;
   const [top, left] = [board.scrollTop, board.scrollLeft];
-  const nights = state.nights.filter((n) => n.raids.length || ($("empty-nights").checked && state.types.some((t) => t.shown)));
+  const nights = state.nights.filter((n) => n.raids.length);
   board.replaceChildren(
     ...nights.map((night) =>
       el(
@@ -158,13 +157,13 @@ function draw() {
         { class: "night" },
         el("h2", {}, night.name),
         el("div", { class: "raids" }, ...night.raids.map((r) => drawRaid(r, night.key))),
-        ...($("hide-bench").checked ? [] : [drawBench(night.bench)]),
       ),
     ),
   );
   if (!nights.length) {
     board.append(el("p", {}, state.types.every((t) => t.shown) ? "No night has a scheduled raid." : "No raids to show. Tick a raid above."));
   }
+  drawBench(state.bench);
   board.scrollTop = top;
   board.scrollLeft = left;
   if (focused) findCard(focused.id, focused.party)?.focus({ preventScroll: true });
@@ -202,7 +201,7 @@ function draw() {
 }
 
 const findCard = (id, party) =>
-  [...document.querySelectorAll("#board .card")].find((c) => c.dataset.id === id && c.dataset.party === party);
+  [...document.querySelectorAll("#board .card, #editor:not(.no-bench) #bench .card")].find((c) => c.dataset.id === id && c.dataset.party === party);
 
 async function drawSelected() {
   const place = $("selected");
@@ -258,10 +257,8 @@ async function pickDestination(source) {
       }
     }
     if (isBench(source.party) || !source.party.startsWith(`${night.key}|`)) continue;
-    options.unshift([`${night.name} / Bench`, night.bench.key, null]);
-    for (const p of night.bench.groups.flatMap((g) => g.players)) {
-      options.push([`${night.name} / Bench, swap with ${p.name}`, night.bench.key, p.id]);
-    }
+    options.unshift(["Bench", state.bench.key, null]);
+    for (const p of state.bench.players) options.push([`Bench, swap with ${p.name}`, state.bench.key, p.id]);
   }
   const list = el("div", { class: "list" });
   const search = el("input", { type: "search", placeholder: "Type a player, raid or day", "aria-label": "Search" });
@@ -284,7 +281,7 @@ async function playerMenu(player, x, y) {
   if (!ok) return;
   const items = [];
   if (!isBench(player.party)) {
-    items.push({ label: "Bench", run: () => move(player, `${player.party.split("|")[0]}||`) });
+    items.push({ label: "Bench", run: () => move(player, state.bench.key) });
     if (ok.specs.length > 1) {
       items.push({
         label: "Change spec",
@@ -295,6 +292,10 @@ async function playerMenu(player, x, y) {
         })),
       });
     }
+  }
+  if (!isBench(player.party)) {
+    const [night, raid] = player.party.split("|");
+    items.push({ label: ok.locked ? "Unlock this spot" : "Lock this spot", run: () => act("lock", { night, raid, on: !ok.locked, player: player.id }) });
   }
   items.push({ label: "Move / swap…", run: () => pickDestination(player) });
   openMenu(ok.name, items, x, y);
@@ -310,6 +311,8 @@ async function raidMenu(night, raid, x, y) {
   }));
   const items = [
     { label: "Move to another night", sub: nights },
+    ...(ok.locked < ok.size ? [{ label: "Lock all spots", run: () => act("lock", { night, raid, on: true }) }] : []),
+    ...(ok.locked ? [{ label: "Unlock all spots", run: () => act("lock", { night, raid, on: false }) }] : []),
     { label: "Delete raid", run: () => act("delete_raid", { night, raid }, "Raid not deleted.") },
   ];
   openMenu(ok.title, items, x, y);
@@ -325,7 +328,9 @@ function menuAt(target, x, y) {
   if (raid) return raidMenu(raid.dataset.night, raid.dataset.raid, x, y);
 }
 
-$("board").addEventListener("contextmenu", (e) => {
+const both = (kind, react) => [$("board"), $("bench")].forEach((place) => place.addEventListener(kind, react));
+
+both("contextmenu", (e) => {
   if (!e.target.closest(".card, .raid")) return;
   e.preventDefault();
   if (press?.touch) return; // a long press opens it when the finger lifts
@@ -340,7 +345,7 @@ addEventListener("keydown", (e) => {
 // ---------------------------------------------------------------- dragging
 let press = null; // {node, x, y, touch, ghost, target, held}
 
-$("board").addEventListener("pointerdown", (e) => {
+both("pointerdown", (e) => {
   const node = e.target.closest(".card");
   if (!node || e.button !== 0 || busy) return;
   const touch = e.pointerType !== "mouse";
@@ -361,7 +366,8 @@ function pickUp() {
 }
 
 function dropTarget(x, y) {
-  const under = document.elementFromPoint(x, y)?.closest("#board .card, #board [data-party]");
+  // Anywhere on the bench is the bench: a drop there never swaps with the player in that row.
+  const under = document.elementFromPoint(x, y)?.closest("#board .card, #board [data-party], #bench");
   return under && under !== press.node ? under : null;
 }
 
@@ -377,7 +383,7 @@ function follow(x, y) {
 
 function scrollAtEdge() {
   const [x, y] = press.at;
-  const board = $("board");
+  const board = document.elementFromPoint(x, y)?.closest("#bench") || $("board");
   const scrolls = board.scrollHeight > board.clientHeight + 1 && getComputedStyle(document.body).height !== "auto";
   const box = scrolls ? board.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const push = (at, low, high) => (at < low + 40 ? at - low - 40 : at > high - 40 ? at - high + 40 : 0) / 4;
@@ -419,13 +425,13 @@ addEventListener("pointerup", (e) => {
   if (!done) return;
   if (!done.ghost) return select(done.node);
   if (done.touch && !done.moved) return menuAt(done.node, e.clientX, e.clientY);
-  if (!done.target) return status("Drop onto a player, open seat or bench.");
+  if (!done.target) return status("Drop onto a player, open seat or the bench.");
   const { id, party } = done.target.dataset;
   move({ id: done.node.dataset.id, party: done.node.dataset.party }, party, id || null);
 });
 addEventListener("pointercancel", endPress);
 addEventListener("keydown", (e) => e.key === "Escape" && endPress());
-$("board").addEventListener("click", (e) => {
+both("click", (e) => {
   // Enter and Space on a focused card; the mouse is handled above.
   const node = e.target.closest(".card");
   if (e.detail === 0 && node) select(node);
@@ -439,7 +445,7 @@ function showTypes() {
 
 $("undo").onclick = () => act("undo");
 $("reset").onclick = () => act("reset");
-$("hide-bench").onchange = $("empty-nights").onchange = draw;
+$("hide-bench").onchange = draw;
 $("incomplete").onchange = (e) => act("show_incomplete", { show: e.target.checked });
 /** Done with this edit; the board is drawn again when the page is opened. */
 async function finish(name) {

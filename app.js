@@ -45,7 +45,7 @@ api.changed = () => {
   $("share-problem").hidden = !o.share_problem;
   $("share-problem").textContent = o.share_problem || "";
   $("metrics").hidden = !o.metrics;
-  $("metrics").replaceChildren(...(o.metrics || []).map(([label, value]) => el("div", {}, el("b", {}, value), el("span", {}, label))));
+  $("metrics").replaceChildren(...(o.metrics || []).map(([label, value, split]) => el("div", {}, el("b", {}, value), el("span", {}, label), ...(split ? [el("span", {}, split)] : []))));
   $("nav").querySelector('[data-page="editor"]').disabled = !o.has_raids && !o.editing;
   $("edit-rosters").disabled = !o.has_raids;
   drawSetup();
