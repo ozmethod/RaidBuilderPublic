@@ -2,7 +2,7 @@
 // Every rule, score and warning comes from the Python code.
 
 import { act as send, api, call, download, run } from "./api.js";
-import { $, ROLE, ask, closeMenu, dialog, el, icon, openMenu, paragraph, signed, status } from "./ui.js";
+import { $, ROLE, ask, closeMenu, dialog, el, icon, nameOf, openMenu, paragraph, signed, status } from "./ui.js";
 
 const HINT = matchMedia("(pointer: coarse)").matches
   ? "Hold a player to pick them up. Hold and let go for more choices."
@@ -91,12 +91,12 @@ async function discard() {
 
 // ---------------------------------------------------------------- drawing
 function card(player, party) {
-  const name = (player.unsigned ? "! " : "") + (player.lead ? "RL · " : "") + player.name;
+  const name = (player.unsigned ? "! " : "") + player.name;
   const node = el(
     "button",
     { type: "button", class: "card", title: `${player.name}, ${player.spec} ${player.cls}${player.lead ? ", raid lead" : ""}${player.flex.map((k) => `, flex ${k}`).join("")}${player.unsigned ? ", no signup" : ""}` },
     icon(player.icon),
-    el("b", {}, name),
+    nameOf(name, player.lead),
     el("span", {}, `${ROLE[player.role] || player.role}${player.flex.length ? " (flex)" : ""} · ${player.spec}`),
     ...(player.locked ? [el("i", { class: "lock", title: "Locked: the next build keeps this spot" }, icon("lock"))] : []),
   );
@@ -133,21 +133,42 @@ function drawRaid(raid, night) {
 /** The raid's letter: in its color for a raid they are in, white for one they could join. */
 const badge = ([type, letter, group, state]) => el("i", { class: `badge is-${state} raid-${type}` }, letter, ...(group ? [el("small", {}, group)] : []));
 
+const benchOff = new Set(); // the bench filters that are off, by key
+
+/** A role's picture or a raid's letter; off hides the players who can only do that. */
+function benchFilter([key, name]) {
+  const on = !benchOff.has(key);
+  const picture = { tank: "tank", healer: "healer", melee: "melee", ranged: "caster" }[key];
+  const onclick = () => {
+    if (!benchOff.delete(key)) benchOff.add(key);
+    draw();
+    $("bench-filters").querySelector(`[data-key="${key}"]`)?.focus();
+  };
+  const node = el("button", { type: "button", class: picture ? "" : `raid-${key}`, title: `${name}: ${on ? "shown" : "hidden"} on the bench`, onclick }, picture ? icon(picture) : name[0]);
+  node.setAttribute("aria-label", name);
+  node.setAttribute("aria-pressed", on);
+  node.dataset.key = key;
+  return node;
+}
+
 /** One list for all nights: who could still take a raid, and what they can do each night. */
-function drawBench({ key, title, nights, players }) {
+function drawBench({ key, title, nights, filters, players: everyone }) {
+  // Shown with a role that is on, for a raid that is on.
+  const players = benchOff.size ? everyone.filter((p) => p.uses.some((use) => !use.some((k) => benchOff.has(k)))) : everyone;
+  $("bench-filters").replaceChildren(...filters.map(benchFilter));
   const rows = players.map((p) =>
     el("tr", {}, el("td", {}, card(p, key)), ...p.cells.map(([kind, text, badges]) => el("td", { title: text }, ...badges.map(badge), kind === "absent" ? "✕" : ""))),
   );
   const bench = $("bench");
   const top = bench.scrollTop;
   bench.dataset.party = key;
-  $("bench-title").textContent = title;
+  $("bench-title").textContent = players.length < everyone.length ? `Bench · ${players.length} of ${everyone.length} shown` : title;
   $("editor").style.setProperty("--bench", `${180 + nights.length * 38}px`);
   $("editor").classList.toggle("no-bench", $("hide-bench").checked);
   bench.replaceChildren(
     rows.length
       ? el("table", {}, el("thead", {}, el("tr", {}, ...["Player", ...nights].map((n) => el("th", {}, n)))), el("tbody", {}, ...rows))
-      : el("p", { class: "muted empty" }, "Nobody is waiting for a raid. Drop a player here to take them out of theirs."),
+      : el("p", { class: "muted empty" }, everyone.length ? "Nobody matches the filters above." : "Nobody is waiting for a raid. Drop a player here to take them out of theirs."),
   );
   bench.scrollTop = top;
 }

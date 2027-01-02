@@ -1,7 +1,7 @@
 // The Raid rosters page: the schedule, who is where, warnings, reports and exports.
 
 import { api, call, download, fetchFile, run } from "./api.js";
-import { $, ROLE, copyText, dialog, el, icon, options, paragraph, status, table, tell } from "./ui.js";
+import { $, ROLE, copyText, dialog, el, icon, nameOf, options, paragraph, status, table, tell } from "./ui.js";
 
 let data = null;
 let raid = 0;
@@ -42,7 +42,7 @@ function seat(m) {
     "div",
     { class: `card still ${m.cls.toLowerCase().replace(/[^a-z]/g, "")}` },
     icon(roleIcon(m)),
-    el("b", {}, (m.raid_lead ? "RL · " : "") + m.name),
+    nameOf(m.name, m.raid_lead),
     el("span", {}, [`${ROLE[m.role] || "Flexible"} · ${m.spec}`, ...extra].join(" · ")),
   );
 }

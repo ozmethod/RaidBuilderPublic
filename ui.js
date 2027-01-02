@@ -46,6 +46,8 @@ export function status(text, problem = false) {
   $("status").classList.toggle("problem", problem);
 }
 
+/** A player's name, with RL after it for a raid lead. A long name is cut, never the RL. */
+export const nameOf = (name, lead) => (lead ? el("b", { class: "lead" }, el("i", {}, name), el("em", {}, " · RL")) : el("b", {}, name));
 export const button = (label, onclick, attributes = {}) => el("button", { type: "button", onclick, ...attributes }, label);
 
 /** <option>s from [[value, label]]. */
