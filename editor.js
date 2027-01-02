@@ -135,8 +135,8 @@ const badge = ([type, letter, group, state]) => el("i", { class: `badge is-${sta
 
 const benchOff = new Set(); // the bench filters that are off, by key
 
-/** A role's picture or a raid's letter; off hides the players who can only do that. */
-function benchFilter([key, name]) {
+/** A role's picture, a raid's letter or a day; off hides the players who can only do that. */
+function benchFilter([key, name, kind]) {
   const on = !benchOff.has(key);
   const picture = { tank: "tank", healer: "healer", melee: "melee", ranged: "caster" }[key];
   const onclick = () => {
@@ -144,7 +144,7 @@ function benchFilter([key, name]) {
     draw();
     $("bench-filters").querySelector(`[data-key="${key}"]`)?.focus();
   };
-  const node = el("button", { type: "button", class: picture ? "" : `raid-${key}`, title: `${name}: ${on ? "shown" : "hidden"} on the bench`, onclick }, picture ? icon(picture) : name[0]);
+  const node = el("button", { type: "button", class: { raid: `raid-${key}`, night: "day-filter" }[kind] || "", title: `${name}: ${on ? "shown" : "hidden"} on the bench`, onclick }, picture ? icon(picture) : kind === "night" ? name.slice(0, 3) : name[0]);
   node.setAttribute("aria-label", name);
   node.setAttribute("aria-pressed", on);
   node.dataset.key = key;
@@ -153,11 +153,15 @@ function benchFilter([key, name]) {
 
 /** One list for all nights: who could still take a raid, and what they can do each night. */
 function drawBench({ key, title, nights, filters, players: everyone }) {
-  // Shown with a role that is on, for a raid that is on.
+  // Shown with a role, a raid and a day that are on, together. A day that is off has no column.
+  const days = filters.filter(([, , kind]) => kind === "night").map(([n]) => !benchOff.has(n));
+  const shownDay = (_, i) => days[i];
+  nights = nights.filter(shownDay);
   const players = benchOff.size ? everyone.filter((p) => p.uses.some((use) => !use.some((k) => benchOff.has(k)))) : everyone;
-  $("bench-filters").replaceChildren(...filters.map(benchFilter));
+  const row = (night) => el("div", {}, ...filters.filter(([, , kind]) => (kind === "night") === night).map(benchFilter));
+  $("bench-filters").replaceChildren(row(false), row(true));
   const rows = players.map((p) =>
-    el("tr", {}, el("td", {}, card(p, key)), ...p.cells.map(([kind, text, badges]) => el("td", { title: text }, ...badges.map(badge), kind === "absent" ? "✕" : ""))),
+    el("tr", {}, el("td", {}, card(p, key)), ...p.cells.filter(shownDay).map(([kind, text, badges]) => el("td", { title: text }, ...badges.map(badge), kind === "absent" ? "✕" : ""))),
   );
   const bench = $("bench");
   const top = bench.scrollTop;
