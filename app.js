@@ -99,8 +99,8 @@ if (location.protocol === "file:") {
     const wanted = location.hash.slice(1);
     const tab = document.querySelector(`#nav [data-page="${CSS.escape(wanted)}"]`);
     const usable = tab?.offsetParent && !tab.disabled;
-    const first = api.overview.has_raids ? "rosters" : api.online && !api.overview.team_ready ? "team" : "setup";
-    await api.show(usable ? wanted : first);
+    const fresh = api.online && !api.overview.team_ready; // nothing works before the team code
+    await api.show(fresh ? "team" : usable ? wanted : api.overview.has_raids ? "rosters" : "setup");
     document.body.dataset.ready = "yes";
     if (api.overview.task) resume(api.overview.task);
     else if (problem) tell("A job was not finished", problem);

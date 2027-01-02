@@ -28,7 +28,7 @@ let open = null; // the profile being edited
 let confirmed = {};
 let before = "";
 
-const fields = () => JSON.stringify([$("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked]);
+const fields = () => JSON.stringify([$("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked, $("p-flex-tank").checked, $("p-flex-healer").checked]);
 
 /** Ask before edits to a profile are lost. */
 export async function mayLeave() {
@@ -50,7 +50,7 @@ async function loadProfiles() {
 
 function drawPeople() {
   const words = $("profile-search").value.toLowerCase();
-  const text = (p) => `${p.name} ${p.search} ${p.low ? "low priority" : ""} ${p.lead ? "raid lead" : ""}`.toLowerCase();
+  const text = (p) => `${p.name} ${p.search} ${p.low ? "low priority" : ""} ${p.lead ? "raid lead" : ""} ${p.flex.map((k) => `flex ${k}`).join(" ")}`.toLowerCase();
   const found = people.filter((p) => text(p).includes(words));
   $("profile-list").replaceChildren(
     ...found.map((p) =>
@@ -58,7 +58,7 @@ function drawPeople() {
         "button",
         { type: "button", class: p.id === open?.id ? "on" : "", onclick: async () => (await mayLeave()) && openProfile(p.id) },
         el("span", {}, p.name),
-        el("small", {}, [p.lead && "Raid lead", p.low && "Low priority"].filter(Boolean).join(" · ")),
+        el("small", {}, [p.lead && "Raid lead", ...p.flex.map((k) => `Flex ${k}`), p.low && "Low priority"].filter(Boolean).join(" · ")),
       ),
     ),
     ...(people.length ? [] : [el("p", { class: "muted" }, "Profiles appear after you build a schedule.")]),
@@ -75,6 +75,8 @@ export async function openProfile(id) {
   $("p-notes").value = open.notes;
   $("p-low").checked = open.low_priority;
   $("p-lead").checked = open.raid_lead;
+  $("p-flex-tank").checked = open.flex_tank;
+  $("p-flex-healer").checked = open.flex_healer;
   $("p-lead-why").textContent = open.lead_reason
     ? `Ticked automatically: ${open.lead_reason}. Untick and save if that is wrong; it stays off.`
     : "The schedule tries hard to put a raid lead in every raid.";
@@ -118,7 +120,7 @@ $("off-add").onclick = () => {
   drawOffspecs();
 };
 $("profile-save").onclick = async () => {
-  const saved = await run("save_profile", open.id, $("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked);
+  const saved = await run("save_profile", open.id, $("p-label").value, $("p-notes").value, confirmed, $("p-low").checked, $("p-lead").checked, $("p-flex-tank").checked, $("p-flex-healer").checked);
   if (saved) await loadProfiles();
 };
 

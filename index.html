@@ -229,6 +229,9 @@
       <h2 id="p-name"></h2><p id="p-id" class="muted"></p>
       <label class="row">Preferred label <input id="p-label" type="text" maxlength="60"></label>
       <label class="check"><input type="checkbox" id="p-lead"> Raid lead</label><p id="p-lead-why" class="muted"></p>
+      <label class="check"><input type="checkbox" id="p-flex-tank"> Flex tank</label>
+      <label class="check"><input type="checkbox" id="p-flex-healer"> Flex healer</label>
+      <p class="muted">Can switch to tank or healer during a raid. The minimum of each for a raid is in Settings.</p>
       <label class="check"><input type="checkbox" id="p-low"> Low roster priority</label>
       <p class="muted">Takes away their first-raid, both-raid and rotation bonuses. They can still be rostered.</p>
       <label for="p-notes">Notes <span class="local-only">(only on this computer)</span><span class="online-only">(your team sees them)</span></label><textarea id="p-notes" rows="3"></textarea>
@@ -320,7 +323,7 @@
     <div class="buttons"><button id="import-desktop">Bring over desktop data…</button><input id="desktop-files" type="file" accept=".json,application/json" multiple hidden></div>
   </section>
   <section class="panel">
-    <h2>Minimum tanks and healers</h2>
+    <h2>Minimum tanks, healers and flex players</h2>
     <div id="minimums"></div>
     <p class="muted">A raid needs at least this many to run. A raid's usual maximum rises when its minimum is higher.</p>
     <h2>Scoring weights</h2>

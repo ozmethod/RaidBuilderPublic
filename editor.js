@@ -92,10 +92,10 @@ function card(player, party) {
   const name = (player.unsigned ? "! " : "") + (player.lead ? "RL · " : "") + player.name;
   const node = el(
     "button",
-    { type: "button", class: "card", title: `${player.name}, ${player.spec} ${player.cls}${player.lead ? ", raid lead" : ""}${player.unsigned ? ", no signup" : ""}` },
+    { type: "button", class: "card", title: `${player.name}, ${player.spec} ${player.cls}${player.lead ? ", raid lead" : ""}${player.flex.map((k) => `, flex ${k}`).join("")}${player.unsigned ? ", no signup" : ""}` },
     icon(player.icon),
     el("b", {}, name),
-    el("span", {}, `${ROLE[player.role] || player.role} · ${player.spec}`),
+    el("span", {}, `${ROLE[player.role] || player.role}${player.flex.length ? " (flex)" : ""} · ${player.spec}`),
     ...(player.locked ? [el("i", { class: "lock", title: "Locked: the next build keeps this spot" }, icon("lock"))] : []),
   );
   if (/^[a-z]+$/.test(player.cls)) node.classList.add(player.cls);
@@ -105,6 +105,7 @@ function card(player, party) {
   return node;
 }
 
+/** A raid, marked with its day: raids of several nights share a row. */
 function drawRaid(raid, night) {
   const parties = raid.parties.map((party) => {
     const seats = party.players.map((p) => card(p, party.key));
@@ -114,11 +115,11 @@ function drawRaid(raid, night) {
     return node;
   });
   const count = { 4: " four", 8: " eight" }[parties.length] || "";
-  const name = raid.incomplete ? `Incomplete · ${raid.name}` : `${raid.name}${raid.parse ? " · Parse Night" : ""}`;
+  const name = `${raid.incomplete ? "Incomplete · " : ""}${raid.day} · ${raid.title}${raid.parse ? " · Parse Night" : ""}`;
   const node = el(
     "section",
     { class: `raid${count}${raid.incomplete ? " incomplete" : ""}` },
-    el("h3", {}, el("span", {}, name), el("b", {}, `${raid.filled}/${raid.size}`)),
+    el("h3", {}, el("span", { title: name }, el("em", {}, raid.incomplete ? `Incomplete · ${raid.day}` : raid.day), ` · ${raid.title}${raid.parse ? " ★" : ""}`), el("b", {}, `${raid.filled}/${raid.size}`)),
     el("div", { class: "parties" }, ...parties),
   );
   node.dataset.raid = raid.id;
@@ -149,18 +150,13 @@ function draw() {
   const board = $("board");
   const focused = document.activeElement?.closest?.(".card")?.dataset;
   const [top, left] = [board.scrollTop, board.scrollLeft];
-  const nights = state.nights.filter((n) => n.raids.length);
-  board.replaceChildren(
-    ...nights.map((night) =>
-      el(
-        "section",
-        { class: "night" },
-        el("h2", {}, night.name),
-        el("div", { class: "raids" }, ...night.raids.map((r) => drawRaid(r, night.key))),
-      ),
-    ),
-  );
-  if (!nights.length) {
+  // By type rather than by night, so that three Barrows or two Hyjals fill a row.
+  const types = state.types
+    .map((t) => state.nights.flatMap((night) => night.raids.filter((r) => r.type === t.key).map((r) => drawRaid(r, night.key))))
+    .filter((raids) => raids.length);
+  const size = (raids) => (raids[0].querySelectorAll(".party").length <= 2 ? "small" : raids[0].querySelectorAll(".party").length <= 6 ? "medium" : "large");
+  board.replaceChildren(...types.map((raids) => el("div", { class: `raids ${size(raids)}` }, ...raids)));
+  if (!types.length) {
     board.append(el("p", {}, state.types.every((t) => t.shown) ? "No night has a scheduled raid." : "No raids to show. Tick a raid above."));
   }
   drawBench(state.bench);

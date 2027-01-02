@@ -70,14 +70,14 @@ function drawOnce(o, setup) {
     }),
   );
   const support = (key, role, label) => {
-    const box = el("input", { type: "text", inputmode: "numeric", "aria-label": `${label}: minimum ${role}` });
+    const box = el("input", { type: "text", inputmode: "numeric", "aria-label": `${label}: minimum ${role.replace("_", " ")}` });
     Object.assign(box.dataset, { setup: "minimums", minimum: key, role });
     return box;
   };
   $("minimums").append(
     table(
-      ["Raid", "Tanks", "Healers"],
-      Object.entries(o.minimum_labels).map(([key, label]) => [label, support(key, "tanks", label), support(key, "healers", label)]),
+      ["Raid", "Tanks", "Healers", "Flex tanks", "Flex healers"],
+      Object.entries(o.minimum_labels).map(([key, label]) => [label, ...["tanks", "healers", "flex_tanks", "flex_healers"].map((role) => support(key, role, label))]),
     ),
   );
   for (const box of document.querySelectorAll("[data-setup]")) {

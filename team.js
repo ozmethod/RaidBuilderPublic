@@ -109,7 +109,10 @@ export async function openPage() {
 function draw() {
   const s = view.settings;
   $("team-where").textContent = s.ready ? `${s.name} · ${s.where}` : "Enter your name and where the team files are kept, below.";
-  if (!s.ready) $("team-settings").open = true;
+  if (!s.ready) {
+    $("team-settings").open = true;
+    if (api.online && !$("team-code").value) $("team-code").focus();
+  }
   fillSettings(s);
   $("team-week").replaceChildren(...options(view.weeks, view.week));
   $("restore-week").hidden = !view.week_archived;
@@ -181,9 +184,11 @@ function showBackend() {
 for (const radio of document.querySelectorAll('[name="team-backend"]')) radio.onchange = showBackend;
 $("team-save").onclick = async () => {
   const value = (key) => $(`team-${key}`).value;
+  const first = api.online && !api.overview.team_ready; // the first time in this browser
   const saved = await run("save_team_settings", value("name"), backend(), value("folder"), value("repo"), value("branch"), value("token"));
   if (!saved) return;
   $("team-settings").open = false;
+  if (first && !saved.notice) return api.show("setup");
   await openPage();
 };
 $("team-code-apply").onclick = async () => {
@@ -192,7 +197,8 @@ $("team-code-apply").onclick = async () => {
     const s = await call("apply_team_code", $("team-code").value);
     $("team-code").value = "";
     fillSettings({ ...s, name: s.name || name });
-    status("Team code applied. Click Save team settings.");
+    status(`Team code applied. ${$("team-name").value ? "Click" : "Enter your name and click"} Save team settings.`);
+    $($("team-name").value ? "team-save" : "team-name").focus();
   } catch (e) {
     await tell("Team code", e.message);
   }

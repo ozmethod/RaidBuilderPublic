@@ -77,18 +77,21 @@ aside > .buttons > #reset { margin-right: auto; }
 #selected label { display: flex; align-items: center; gap: 8px; }
 #selected select { flex: 1; min-width: 0; }
 
-.night { margin-bottom: 26px; }
-.night > h2 { font-size: 20px; margin-bottom: 8px; }
-.raids { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
-.raid { background: var(--raid); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.raids { display: grid; gap: 12px; align-items: start; margin-bottom: 20px; }
+.raids.small { justify-content: start; grid-template-columns: repeat(auto-fit, minmax(max(min(290px, 100%), calc((100% - 24px) / 3)), 420px)); }
+.raids.medium { grid-template-columns: repeat(auto-fit, minmax(max(min(290px, 100%), calc((100% - 12px) / 2)), 1fr)); }
+.raid { background: var(--raid); border: 1px solid var(--border); border-radius: 10px; padding: 8px; container-type: inline-size; }
+.small .raid { max-width: 420px; }
 .raid.incomplete { border: 1px dashed var(--waiting); }
 .raid > h3 { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 0 2px 8px; }
+.raid > h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raid > h3 em { font-style: normal; color: var(--accent); }
 .raid > h3 b { color: var(--accent); font-variant-numeric: tabular-nums; }
 .raid.incomplete > h3 b { color: var(--waiting); }
-.parties { display: grid; grid-template-columns: repeat(2, 194px); gap: 10px; }
-@container (min-width: 850px) { .four .parties { grid-template-columns: repeat(4, 194px); } }
-@container (min-width: 850px) { .eight .parties { grid-template-columns: repeat(4, 194px); } }
-.party { background: var(--group); border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; align-content: start; }
+.parties { display: grid; grid-template-columns: repeat(2, minmax(0, 194px)); gap: 6px; }
+@container (min-width: 640px) { .four .parties, .eight .parties { grid-template-columns: repeat(4, minmax(0, 194px)); } }
+.party { background: var(--group); border-radius: 6px; padding: 6px; display: grid; gap: 6px; align-content: start; }
+.party .card, .party .open { width: 100%; }
 .party h4 { margin: 0; font-size: 13px; }
 .card, .open {
   width: 174px; height: 43px; border-radius: 6px; padding: 4px 6px; text-align: left; user-select: none;
@@ -141,7 +144,7 @@ dialog .list button { display: block; width: 100%; text-align: left; border: 0; 
 dialog .list button:hover, dialog .list button:focus { background: #37526b; }
 
 @container (max-width: 440px) {
-  .raid { width: 100%; padding: 8px 6px; }
+  .raid { padding: 8px 6px; }
   .parties { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .party { padding: 6px; }
   .party .card, .party .open { width: 100%; }
