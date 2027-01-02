@@ -27,10 +27,13 @@ button.primary:hover:not(:disabled) { background: #2a82c0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 header {
-  display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 10px 16px;
+  display: flex; align-items: center; gap: 0 18px; min-height: 45px; padding: 0 16px 0 4px;
   border-bottom: 1px solid #2a3644;
 }
-#file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
+.brand { display: flex; align-items: baseline; gap: 12px; margin-left: auto; white-space: nowrap; }
+.brand h1 { font-size: 18px; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+#file { padding: 8px 8px 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
 
 #start { max-width: 560px; margin: 12vh auto 0; padding: 0 20px; }
 #start h2 { font-size: 24px; }
@@ -49,7 +52,7 @@ header {
 #bench-filters button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); color: var(--accent); font-weight: 700; }
 #bench-filters .day-filter { width: 40px; height: 24px; color: inherit; font-size: 13px; }
 #bench-filters svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: #f1f5f9; fill: #101924; }
-#bench-filters .raid-10 { border-color: #7ddc9a; color: #7ddc9a; } #bench-filters .raid-20 { border-color: #c9a2ff; color: #c9a2ff; } #bench-filters .raid-40 { border-color: #ff9d6b; color: #ff9d6b; }
+#bench-filters [class^="raid-"] { border-color: var(--border); color: #fff; } /* like an available .badge */
 #bench-filters button[aria-pressed="false"] { background: none; border-color: var(--border); color: var(--muted); } #bench-filters button[aria-pressed="false"] svg { background: var(--border); }
 #bench { flex: 1; min-height: 0; overflow: auto; background: var(--board); border-radius: 8px; }
 #bench table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -71,7 +74,8 @@ header {
 aside { grid-area: side; padding: 10px 16px; display: grid; gap: 8px 20px; grid-template-columns: auto minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 4fr); }
 aside h2 { font-size: 15px; margin-bottom: 4px; }
 aside > .buttons { grid-column: 1 / -1; justify-content: space-between; }
-aside > .buttons > #reset { margin-right: auto; }
+aside > .buttons > #brief { margin-right: auto; align-self: center; color: var(--muted); }
+aside.closed > :not(.buttons) { display: none; }
 .score h2 { margin: 0; }
 #score { font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.2; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -175,7 +179,8 @@ dialog .list button:hover, dialog .list button:focus { background: #37526b; }
 
 /* ---------------------------------------------------------------- pages around the editor */
 body:not(.connected) .app-only, body:not(.local) .local-only, body:not(.online) .online-only { display: none !important; }
-#nav { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid #2a3644; overflow-x: auto; }
+#nav { display: flex; gap: 2px; min-width: 0; padding: 0 8px; overflow-x: auto; }
+@media (max-width: 1180px) { #version { display: none; } }
 #nav button, .tabs button[data-tab] { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 9px 12px; color: var(--muted); white-space: nowrap; }
 #nav button:hover:not(:disabled), .tabs button[data-tab]:hover { color: var(--text); background: #222c38; }
 #nav button.on, .tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
@@ -283,7 +288,8 @@ details[open] > summary { margin-bottom: 10px; } details > * + * { margin-top: 1
   aside { grid-template-columns: minmax(0, 1fr); }
   #board { margin: 8px 8px 0; padding: 8px; }
   #status { position: sticky; bottom: 0; background: var(--page); }
-  #file { order: 5; width: 100%; }
+  .top { display: block; } #file { padding: 6px 16px 0; white-space: normal; }
+  header { flex-wrap: wrap; } .brand { order: -1; width: 100%; padding: 8px 0 0 12px; } #version { display: inline; }
 }
 details ol li { margin: 8px 0; }
 

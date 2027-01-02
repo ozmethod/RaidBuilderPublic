@@ -225,8 +225,37 @@ function draw() {
   );
   $("log").replaceChildren(...(log.length ? log : [el("li", { class: "muted" }, "No score changes yet.")]));
   $("log").scrollTop = 0;
+  const count = state.warnings.length;
+  $("brief").dataset.text = `Score ${$("score").textContent} (${signed(state.change)}) · ${count || "no"} warning${count === 1 ? "" : "s"}`;
+  showDetails();
   drawSelected();
 }
+
+/** The details along the bottom can be hidden; the buttons stay, with the score in one line. */
+const DETAILS = "raid-builder-hide-details";
+let detailsHidden = false;
+try {
+  detailsHidden = localStorage.getItem(DETAILS) === "yes";
+} catch {
+  // Not remembered without storage.
+}
+
+function showDetails() {
+  document.querySelector("aside").classList.toggle("closed", detailsHidden);
+  $("details").textContent = detailsHidden ? "▸ Show details" : "▾ Hide details";
+  $("details").setAttribute("aria-expanded", !detailsHidden);
+  $("brief").textContent = detailsHidden ? $("brief").dataset.text || "" : "";
+}
+
+$("details").onclick = () => {
+  detailsHidden = !detailsHidden;
+  try {
+    localStorage.setItem(DETAILS, detailsHidden ? "yes" : "no");
+  } catch {
+    // Not remembered without storage.
+  }
+  showDetails();
+};
 
 const findCard = (id, party) =>
   [...document.querySelectorAll("#board .card, #editor:not(.no-bench) #bench .card")].find((c) => c.dataset.id === id && c.dataset.party === party);

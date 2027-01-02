@@ -21,21 +21,22 @@
 </svg>
 
 <header>
-  <h1>Raid Builder <span>Web</span></h1>
-  <small id="version" class="muted app-only"></small>
-  <p id="file" class="muted"></p>
+  <nav id="nav" class="app-only" aria-label="Pages">
+    <button data-page="setup">Setup</button>
+    <button data-page="rosters">Raid rosters</button>
+    <button data-page="editor">Edit</button>
+    <button data-page="team">Team rosters</button>
+    <button data-page="channels">Raid channels</button>
+    <button data-page="players">Players</button>
+    <button data-page="attendance">Attendance</button>
+    <button data-page="settings">Settings</button>
+  </nav>
+  <div class="brand">
+    <h1>Raid Builder <span>Web</span></h1>
+    <small id="version" class="muted app-only"></small>
+  </div>
   <input id="picker" type="file" accept=".json,application/json" hidden>
 </header>
-<nav id="nav" class="app-only" aria-label="Pages">
-  <button data-page="setup">Setup</button>
-  <button data-page="rosters">Raid rosters</button>
-  <button data-page="editor">Edit</button>
-  <button data-page="team">Team rosters</button>
-  <button data-page="channels">Raid channels</button>
-  <button data-page="players">Players</button>
-  <button data-page="attendance">Attendance</button>
-  <button data-page="settings">Settings</button>
-</nav>
 <p id="share-problem" class="down" role="status" hidden></p>
 <div id="job" hidden>
   <progress id="progress"></progress>
@@ -349,9 +350,12 @@
 
 <div id="editor" hidden>
   <section id="work">
-    <div class="checks">
-      <label><input type="checkbox" id="hide-bench"> Hide bench</label>
-      <label><input type="checkbox" id="incomplete"> Show incomplete raids</label>
+    <div class="top">
+      <div class="checks">
+        <label><input type="checkbox" id="hide-bench"> Hide bench</label>
+        <label><input type="checkbox" id="incomplete"> Show incomplete raids</label>
+      </div>
+      <p id="file" class="muted"></p>
     </div>
     <div class="checks" id="types"><span class="muted">Show</span></div>
     <div id="board"></div>
@@ -385,8 +389,10 @@
       <ol id="log"></ol>
     </div>
     <div class="buttons">
+      <button id="details" aria-expanded="true">▾ Hide details</button>
       <button id="undo" disabled>Undo</button>
       <button id="reset" disabled>Reset</button>
+      <span id="brief"></span>
       <span class="buttons app-only">
         <button id="discard">Discard</button>
         <button id="save-copy">Save as file</button>
