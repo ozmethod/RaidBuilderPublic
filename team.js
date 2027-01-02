@@ -111,7 +111,8 @@ function draw() {
   $("team-where").textContent = s.ready ? `${s.name} · ${s.where}` : "Enter your name and where the team files are kept, below.";
   if (!s.ready) {
     $("team-settings").open = true;
-    if (api.online && !$("team-code").value) $("team-code").focus();
+    // Not while someone is already typing in one of the boxes.
+    if (api.online && !$("team-code").value && !document.activeElement?.matches("input")) $("team-code").focus();
   }
   fillSettings(s);
   $("team-week").replaceChildren(...options(view.weeks, view.week));
@@ -161,13 +162,20 @@ async function change(name, ...args) {
 }
 
 // ---------------------------------------------------------------- settings
-function fillSettings(s) {
+const shown = {}; // what the page itself last put in each box
+
+/** Show these settings, without touching a box that someone typed in, unless `all` is set. */
+function fillSettings(s, all = false) {
   // Only when something was really saved, so typing is never overwritten.
   const now = JSON.stringify(s);
   if (now === filled) return;
   filled = now;
-  for (const key of ["name", "folder", "repo", "branch"]) $(`team-${key}`).value = s[key];
-  $("team-token").value = "";
+  for (const key of ["name", "folder", "repo", "branch"]) {
+    const box = $(`team-${key}`);
+    if (all || box.value === (shown[key] ?? "")) box.value = s[key];
+    shown[key] = s[key];
+  }
+  if (all) $("team-token").value = "";
   $("team-token").placeholder = s.has_token ? "Saved. Leave empty to keep it" : "";
   const kept = api.online ? "github" : s.backend; // a page on the web cannot open folders
   for (const radio of document.querySelectorAll('[name="team-backend"]')) radio.checked = radio.value === kept;
@@ -184,10 +192,12 @@ function showBackend() {
 for (const radio of document.querySelectorAll('[name="team-backend"]')) radio.onchange = showBackend;
 $("team-save").onclick = async () => {
   const value = (key) => $(`team-${key}`).value;
-  const first = api.online && !api.overview.team_ready; // the first time in this browser
   const saved = await run("save_team_settings", value("name"), backend(), value("folder"), value("repo"), value("branch"), value("token"));
   if (!saved) return;
   $("team-settings").open = false;
+  $("team-token").value = "";
+  const { first } = api;
+  api.first = false;
   if (first && !saved.notice) return api.show("setup");
   await openPage();
 };
@@ -196,7 +206,7 @@ $("team-code-apply").onclick = async () => {
     const name = $("team-name").value;
     const s = await call("apply_team_code", $("team-code").value);
     $("team-code").value = "";
-    fillSettings({ ...s, name: s.name || name });
+    fillSettings({ ...s, name: s.name || name }, true);
     status(`Team code applied. ${$("team-name").value ? "Click" : "Enter your name and click"} Save team settings.`);
     $($("team-name").value ? "team-save" : "team-name").focus();
   } catch (e) {

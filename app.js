@@ -100,6 +100,7 @@ if (location.protocol === "file:") {
     const tab = document.querySelector(`#nav [data-page="${CSS.escape(wanted)}"]`);
     const usable = tab?.offsetParent && !tab.disabled;
     const fresh = api.online && !api.overview.team_ready; // nothing works before the team code
+    api.first = fresh; // until the team settings are saved
     await api.show(fresh ? "team" : usable ? wanted : api.overview.has_raids ? "rosters" : "setup");
     document.body.dataset.ready = "yes";
     if (api.overview.task) resume(api.overview.task);
